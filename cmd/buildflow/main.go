@@ -21,6 +21,8 @@ func main() {
 	}
 
 	root.AddCommand(newSimCmd())
+	root.AddCommand(newDemoCmd())
+	root.AddCommand(newFakeAWSCmd())
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print the buildflow version",
