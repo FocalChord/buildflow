@@ -21,22 +21,25 @@ import (
 )
 
 // Key identifies one demand stream. Demand is measured at the step level
-// (Appendix A.1: never summed pod requests).
+// (Appendix A.1: never summed pod requests). Lane is the purchase lane the
+// step was routed to, so pool-level forecasts fall straight out of the
+// ledger (F8: routing and scaling are one decision).
 type Key struct {
 	Cell  core.CellID   `json:"cell"`
 	Tier  core.Tier     `json:"tier"`
 	Arch  core.Arch     `json:"arch"`
 	Class core.QoSClass `json:"class"`
+	Lane  core.Lane     `json:"lane"`
 }
 
 // String renders a stable stream name for records and metrics.
 func (k Key) String() string {
-	return fmt.Sprintf("%s/%s/%s/%s", k.Cell, k.Tier, k.Arch, k.Class)
+	return fmt.Sprintf("%s/%s/%s/%s/%s", k.Cell, k.Tier, k.Arch, k.Class, k.Lane)
 }
 
-// KeyOf derives the demand key a step belongs to within a cell.
-func KeyOf(cell core.CellID, s core.Step) Key {
-	return Key{Cell: cell, Tier: s.Tier, Arch: s.Arch, Class: s.Class}
+// KeyOf derives the demand key for a step routed to the given lane in a cell.
+func KeyOf(cell core.CellID, s core.Step, lane core.Lane) Key {
+	return Key{Cell: cell, Tier: s.Tier, Arch: s.Arch, Class: s.Class, Lane: lane}
 }
 
 // SlotDuration is the seasonal model's resolution: 5-minute slots give the
@@ -179,12 +182,11 @@ type arrivalPayload struct {
 	Key  string    `json:"key"`
 }
 
-// Observe records a step arrival: it trains the seasonal baseline and writes
-// the demand.arrival flight record that doubles as the replay trace format
-// (feature 12/13).
-func (l *Ledger) Observe(cell core.CellID, s core.Step) {
+// Observe records a step arrival under its routed demand key: it trains the
+// seasonal baseline and writes the demand.arrival flight record that doubles
+// as the replay trace format (feature 12/13).
+func (l *Ledger) Observe(k Key, s core.Step) {
 	l.Tick()
-	k := KeyOf(cell, s)
 	l.state(k).cur++
 	l.rec.Record(recorder.KindDemandArrival, arrivalPayload{Step: s, Key: k.String()})
 }

@@ -13,7 +13,7 @@ import (
 // Monday 2026-03-02 00:00 UTC.
 var monday = time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 
-var key = ledger.Key{Cell: "cell-a", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive}
+var key = ledger.Key{Cell: "cell-a", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive, Lane: core.LaneOnDemand}
 
 func step() core.Step {
 	return core.Step{ID: "s", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive}
@@ -28,7 +28,7 @@ func trainWeeks(t *testing.T, n int, perSlot int) (*ledger.Ledger, *clock.Virtua
 	for range n {
 		clk.Set(clk.Now().Truncate(24 * time.Hour).Add(8*time.Hour + 55*time.Minute))
 		for range perSlot {
-			l.Observe("cell-a", step())
+			l.Observe(key, step())
 		}
 		// Jump to next Monday 00:00.
 		clk.Set(clk.Now().Truncate(24 * time.Hour).Add(7 * 24 * time.Hour))
@@ -123,7 +123,7 @@ func TestArrivalsAreFlightRecorded(t *testing.T) {
 	clk := clock.NewVirtual(monday)
 	var sink recordSink
 	l := ledger.New(clk, &sink)
-	l.Observe("cell-a", step())
+	l.Observe(key, step())
 	if len(sink.kinds) != 1 || sink.kinds[0] != recorder.KindDemandArrival {
 		t.Fatalf("kinds = %v, want one demand.arrival (replay trace format)", sink.kinds)
 	}
@@ -133,8 +133,8 @@ func TestKeysDeterministicOrder(t *testing.T) {
 	clk := clock.NewVirtual(monday)
 	l := ledger.New(clk, recorder.Nop{})
 	s := step()
-	l.Observe("cell-b", s)
-	l.Observe("cell-a", s)
+	l.Observe(ledger.Key{Cell: "cell-b", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive, Lane: core.LaneOnDemand}, s)
+	l.Observe(key, s)
 	keys := l.Keys()
 	if len(keys) != 2 || keys[0].Cell != "cell-a" {
 		t.Fatalf("keys = %v, want sorted deterministic order", keys)
