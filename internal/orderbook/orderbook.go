@@ -450,8 +450,15 @@ func (b *Book) Pools() []core.PoolKey {
 func (b *Book) Audit() error {
 	for _, k := range b.Pools() {
 		p := b.pools[k]
-		sum := 0
+		orders := make([]*Order, 0, len(p.orders))
 		for _, o := range p.orders {
+			orders = append(orders, o)
+		}
+		// Deterministic scan order: which corrupt order an audit names must
+		// not depend on map iteration (I6 — the breach payload is recorded).
+		sort.Slice(orders, func(i, j int) bool { return orders[i].Seq < orders[j].Seq })
+		sum := 0
+		for _, o := range orders {
 			if o.Filled > o.Quantity || o.Quantity <= 0 || o.Filled < 0 {
 				return fmt.Errorf("orderbook audit: pool %s order %s corrupt: qty %d filled %d", k, o.ID, o.Quantity, o.Filled)
 			}

@@ -78,11 +78,12 @@ func FuzzFaultStorm(f *testing.F) {
 			}
 		}
 		// No SLO or throughput assertions: arbitrary weather may burn SLOs
-		// (design §7: forecast misses cost latency). Invariants I1–I4 are
-		// checked by the runner regardless; a violation fails the run.
+		// (design §7: forecast misses cost latency). The global invariants
+		// are checked by the runner on EVERY fuzz seed — including I6 via
+		// the double-run inside RunTwice (goal §5).
 		spec.Assert = scenario.Assertions{MaxPendingAtEnd: 1 << 30}
 
-		res, err := scenario.Run(spec)
+		res, err := scenario.RunTwice(spec)
 		if err != nil {
 			t.Fatalf("run: %v", err)
 		}

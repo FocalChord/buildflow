@@ -332,6 +332,20 @@ func RunTwice(spec *Spec) (*Result, error) {
 		r1.Violations = append(r1.Violations,
 			fmt.Sprintf("I6: seed %d produced different recorder bytes across runs (%s vs %s)", spec.Seed, r1.Hash, r2.Hash))
 	}
+	// Belt over braces: a violation only the second run found would imply
+	// divergent state even with equal hashes — surface it, never drop it.
+	for _, v := range r2.Violations {
+		found := false
+		for _, w := range r1.Violations {
+			if v == w {
+				found = true
+				break
+			}
+		}
+		if !found {
+			r1.Violations = append(r1.Violations, "second run only: "+v)
+		}
+	}
 	return r1, nil
 }
 
