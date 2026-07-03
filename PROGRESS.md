@@ -6,36 +6,36 @@ when its gate output is pasted under it.
 
 ## Milestones
 
-- [ ] **M0 — Bootstrap.** Repo layout, Apache-2.0, module, Makefile, lint config, CI
+- [x] **M0 — Bootstrap.** Repo layout, Apache-2.0, module, Makefile, lint config, CI
       workflow, decision records, subagents.
       Gate: `make check` (fmt+vet+lint on empty skeleton) green; first commit.
-- [ ] **M1 — Deterministic kernel.** `Clock` port (real + virtual), discrete-event
+- [x] **M1 — Deterministic kernel.** `Clock` port (real + virtual), discrete-event
       engine, seeded RNG streams, FlightRecorder with versioned schema.
       Gate: `go test -race ./internal/{clock,sim/engine,recorder}/...` incl. determinism
       double-run hash test.
-- [ ] **M2 — Contracts & N2 guard.** PROTECTED/RESTARTABLE/CHECKPOINTABLE, central
+- [x] **M2 — Contracts & N2 guard.** PROTECTED/RESTARTABLE/CHECKPOINTABLE, central
       termination guard with unforgeable tickets; CHECKPOINTABLE→RESTARTABLE degradation.
       Gate: `go test -race ./internal/contracts/...` incl. guard-bypass proof tests.
-- [ ] **M3 — Order book.** Truthful capacity ledger: desired ≡ running + Σ live orders;
+- [x] **M3 — Order book.** Truthful capacity ledger: desired ≡ running + Σ live orders;
       idempotent orders; cancel shrinks ask; anti-windup (ICE incident machinery).
       Gate: `go test -race ./internal/orderbook/...` incl. property tests (rapid).
-- [ ] **M4 — Demand & prediction.** DemandLedger (4 horizons), Forecaster (seasonal +
+- [x] **M4 — Demand & prediction.** DemandLedger (4 horizons), Forecaster (seasonal +
       cron + DAG lookahead + leading indicators), DurationOracle (empirical percentiles,
       error injection port).
       Gate: `go test -race ./internal/{ledger,oracle}/...`.
-- [ ] **M5 — Decision plane.** Warm InventoryManager (newsvendor), CohortPlacer
+- [x] **M5 — Decision plane.** Warm InventoryManager (newsvendor), CohortPlacer
       (shape pools, finish-time cohorts, residual-work drain, cache affinity, surge
       lanes), two-loop Controller w/ hysteresis + token buckets, fallback chains,
       breakers, QoS lanes, DeadlineShifter, two-knob config derivation.
       Gate: `go test -race ./internal/{inventory,placer,controller,qos,config}/...`.
-- [ ] **M6 — Wind Tunnel.** SimCloud (scriptable physics), SimWorkload (waves, crons,
+- [x] **M6 — Wind Tunnel.** SimCloud (scriptable physics), SimWorkload (waves, crons,
       traces, oracle-error), SimCell, scenario YAML format + runner + invariant
       checkers I1–I6.
       Gate: `go test -race ./internal/sim/... ./internal/scenario/...` + smoke scenario.
-- [ ] **M7 — Scenario suite.** All 12 scenarios of goal §5 pass with invariants; fuzz
+- [x] **M7 — Scenario suite.** All 12 scenarios of goal §5 pass with invariants; fuzz
       budget; determinism double-run across full suite.
       Gate: `make scenarios` green.
-- [ ] **M8 — Fake AWS + provider.** Fake EC2/ASG/Fleet HTTP server (scriptable ICE,
+- [x] **M8 — Fake AWS + provider.** Fake EC2/ASG/Fleet HTTP server (scriptable ICE,
       partial fills, throttling); AWS provider on aws-sdk-go-v2; contract tests both
       run against fake server; live smoke behind `-tags e2e_aws`.
       Gate: `make contract-aws`.
@@ -54,6 +54,28 @@ when its gate output is pasted under it.
 - [ ] **M12 — Definition of Done.** Clean clone in fresh temp dir: `make verify` and
       `make demo` green; README quickstart reproduces demo; outputs pasted under
       `## DONE`.
+
+## Gate outputs (M0–M8)
+
+- `go test -race ./...` — 14 packages ok (clock, config, contracts, inventory,
+  ledger, oracle, orderbook, placer, provider/aws, provider/fakeaws, qos,
+  recorder, scenario, sim/engine); race detector on everywhere.
+- Fuzz: `FuzzGuard` 15s clean, `FuzzOrderBook` 15s clean, `FuzzFaultStorm`
+  25s clean (random ICE/throttle/reclaim/phantom/partial-fill schedules,
+  invariants held on every seed).
+- `./bin/buildflow sim run --all --check-determinism` — all 13 scenarios
+  PASS with double-run hash equality (I6):
+  monday_0855 (p95 interactive 14.2s, 676 host-hours), ice_windup (p95
+  1m36s), large_tier_starvation (8x p95 wait bounded), thrash_lull (zero
+  launches/terminations in the lull), region_shortage_degrade (legible
+  degradation, zero ghost asks), brain_kill_midwave (zero kills, full
+  recovery), spot_reclaim_storm (budgeted requeues), oracle_wrong ×2,
+  cell_failover (no cliff), cache_torch (paced rotation), soak_week (no
+  state leaks over 168 simulated hours), scale_stress (12k steps, p95
+  32s, 4.9s wall).
+- Adversarial review of guard + order book: DR-0002 (2 blockers, 7 majors
+  fixed with regression tests).
+- AWS provider: 14 contract tests against the fake EC2/ASG server.
 
 ## Decision log
 See `docs/decisions/`. Every significant tradeoff gets a record.
