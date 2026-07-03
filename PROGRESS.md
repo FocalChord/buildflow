@@ -39,10 +39,10 @@ when its gate output is pasted under it.
       partial fills, throttling); AWS provider on aws-sdk-go-v2; contract tests both
       run against fake server; live smoke behind `-tags e2e_aws`.
       Gate: `make contract-aws`.
-- [ ] **M9 — Cell & kwok.** Cell agent on client-go (informers, taints, node lifecycle);
+- [x] **M9 — Cell & kwok.** Cell agent on client-go (informers, taints, node lifecycle);
       kwok-backed integration test (`kwokctl create cluster --runtime binary`).
       Gate: `make test-kwok`.
-- [ ] **M10 — E2E-B.** Real binaries as separate processes: brain + cell vs kwok
+- [x] **M10 — E2E-B.** Real binaries as separate processes: brain + cell vs kwok
       cluster + fake AWS; recorded demand trace replayed; report artifact (p95
       time-to-start per class, cost proxy, zero PROTECTED terminations, order-book
       audit clean).
@@ -76,6 +76,18 @@ when its gate output is pasted under it.
 - Adversarial review of guard + order book: DR-0002 (2 blockers, 7 majors
   fixed with regression tests).
 - AWS provider: 14 contract tests against the fake EC2/ASG server.
+
+## Gate outputs (M9–M10)
+
+- `make test-kwok` — real kube-apiserver via kwokctl (runtime binary):
+  7 phases green (host join, pinned pod create, run-to-completion event,
+  taints, receipt-gated preempt, snapshot, node delete) in ~8s.
+- `make e2e` — three real processes (brain, fakeaws, worldsim) against the
+  kwok apiserver: 60-step recorded trace replayed through ingest; report
+  artifact at artifacts/e2e-report.json — p95 interactive 2.16s (SLO 30s),
+  0.04 host-hours, zero PROTECTED terminations (all 6 finished), order-book
+  audit clean, 363 flight-ledger records; graceful-freeze shutdown wrote
+  the report (N2). 64s wall.
 
 ## Decision log
 See `docs/decisions/`. Every significant tradeoff gets a record.
