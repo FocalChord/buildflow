@@ -47,11 +47,11 @@ when its gate output is pasted under it.
       time-to-start per class, cost proxy, zero PROTECTED terminations, order-book
       audit clean).
       Gate: `make e2e` writes report to disk, assertions pass.
-- [ ] **M11 — Ops & OSS posture.** Prometheus metrics, health endpoints, slog,
+- [x] **M11 — Ops & OSS posture.** Prometheus metrics, health endpoints, slog,
       graceful freeze, config validation, README, runbook, roadmap, changelog,
       CONTRIBUTING/SECURITY/CoC, CI workflow, goreleaser snapshot.
       Gate: `make release-snapshot` produces artifacts; `make demo` human-readable.
-- [ ] **M12 — Definition of Done.** Clean clone in fresh temp dir: `make verify` and
+- [x] **M12 — Definition of Done.** Clean clone in fresh temp dir: `make verify` and
       `make demo` green; README quickstart reproduces demo; outputs pasted under
       `## DONE`.
 
@@ -98,3 +98,75 @@ See `docs/decisions/`. Every significant tradeoff gets a record.
 - Learned/ML oracles (statistical implementations ship; interface model-ready).
 - Global optimizer beyond weighted routing for federation.
 - Non-AWS providers.
+
+## DONE
+
+All §8 gates executed from a clean clone in a fresh temp directory
+(`git clone /Users/nisa/Desktop/buildflow buildflow && cd buildflow`; the
+clone URL is the local repo — the only substitution for the unpublished
+GitHub origin, per goal §1.2's closest-honest-substitute rule).
+
+### 1. `make verify` (single entrypoint) — GREEN, exit 0
+
+Runs: gofmt + vet + golangci-lint; unit/property tests with `-race`
+(17 packages); fuzz budget (FuzzOrderBook, FuzzGuard, FuzzFaultStorm — the
+fault storm double-runs every input for I6); the full 13-scenario suite
+with I1–I6 and determinism double-run; AWS contract tests against the fake
+server; the kwok-backed cell integration test; live-local E2E-B with its
+report artifact. Output tail:
+
+```
+all 13 scenario(s) green; determinism double-run: true
+ok   github.com/buildflow-dev/buildflow/internal/provider/aws       1.417s
+ok   github.com/buildflow-dev/buildflow/internal/provider/fakeaws   1.639s
+ok   github.com/buildflow-dev/buildflow/test/kwok                   8.011s
+ok   github.com/buildflow-dev/buildflow/test/e2e                   63.703s
+VERIFY: all gates green
+verify exit: 0
+```
+
+Scenario suite (from the same run): monday_0855 p95 14.196s vs 2m SLO at
+676 host-hours; ice_windup p95 1m36s with zero ghost asks; scale_stress
+12k steps / 39,540 events in 2.27s wall; soak_week 168 simulated hours,
+no state leaks; all 13 PASS with byte-identical double-run hashes.
+
+### 2. `make demo` — GREEN, exit 0
+
+Narrated, human-readable end-to-end run of monday_0855, ice_windup, and
+brain_kill_midwave with live numbers and I6 hashes. Demo determinism
+hashes in the clean clone (d9e642eaab4c32ea…, b07fefc0f99ada26…,
+5b76d43ad50c4c75…) are byte-identical to the development checkout —
+determinism holds across machines-of-the-same-binary, not just reruns.
+
+### 3. README quickstart reproduces the demo
+
+Executed verbatim (clone → `cd buildflow` → `make demo`): identical demo
+output, exit 0.
+
+### 4. v1.0.0 readiness
+
+- `CHANGELOG.md` written; `docs/compatibility.md` states the SemVer
+  surfaces (config, recorder schema, CLI, metrics).
+- `./bin/buildflow version` works (prints the git-derived version; v1.0.0
+  after tagging).
+- `make release-snapshot` in the clean clone: exit 0, four platform
+  archives + sha256 checksums in `dist/`, reproducible flags (-trimpath,
+  pinned mod timestamp).
+- Operator runbook at `docs/runbook.md` (metrics that matter, failure
+  modes, "brain died: fleet frozen, builds safe").
+- `docs/roadmap.md` documents every goal §4 boundary (checkpoint engine
+  degradation, statistical oracles, federation optimizer, AWS-only).
+
+### 5. Decision log
+
+`docs/decisions/DR-0001…DR-0005`: layout/binary strategy, guard+order-book
+hardening (adversarial review 1), process topology, dependency choices,
+determinism hardening (adversarial review 2). Zero questions were asked of
+the human.
+
+### 6. History and agents
+
+`git log`: 17 commits, Conventional Commits, every commit verified to
+build and vet green in a scratch worktree (`ALL 17 COMMITS GREEN`).
+`.claude/agents/` ships the four project subagents actually used
+(go-implementer, adversarial-reviewer, scaffolder, doc-writer).
