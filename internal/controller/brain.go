@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -102,9 +103,9 @@ type Brain struct {
 
 // Options carries optional Brain dependencies.
 type Options struct {
-	// Predictor overrides the oracle for predictions (oracle_wrong error
-	// injection); nil uses the oracle itself.
-	Predictor oracle.Predictor
+	// PredictorWrap decorates the brain's own oracle for predictions
+	// (oracle_wrong error injection); nil uses the oracle directly.
+	PredictorWrap func(oracle.Predictor) oracle.Predictor
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 }
@@ -122,9 +123,9 @@ func New(clk clock.Clock, rec recorder.Recorder, cfg *config.Config, cloud Cloud
 		core.Tier4x: {P50: 15 * time.Minute, P90: 45 * time.Minute},
 		core.Tier8x: {P50: 30 * time.Minute, P90: 90 * time.Minute},
 	})
-	pred := opts.Predictor
-	if pred == nil {
-		pred = orc
+	pred := oracle.Predictor(orc)
+	if opts.PredictorWrap != nil {
+		pred = opts.PredictorWrap(pred)
 	}
 	b := &Brain{
 		clk:        clk,
@@ -821,3 +822,107 @@ func p95(samples []time.Duration) time.Duration {
 func (b *Brain) placerDraining(k core.PoolKey, h core.HostID) bool {
 	return b.placer.Draining(k, h)
 }
+
+// Recover reconciles a fresh brain against the world after a predecessor
+// died (I5, brain_kill_midwave): the fleet froze in place, builds kept
+// running (N2 static stability), and this brain adopts what exists —
+// provider hosts into the order book, cell hosts and their running steps
+// into the placer — then resubmits steps the flight recorder shows as
+// queued or started but not finished on hosts that no longer run them.
+// past may be nil when no recorder history survived.
+func (b *Brain) Recover(ctx context.Context, past []recorder.Record) error {
+	if snap, ok := b.cloud.(CloudSnapshotter); ok {
+		for _, hr := range snap.SnapshotHosts() {
+			pr, ok := b.pools[hr.Pool]
+			if !ok {
+				continue
+			}
+			if hr.State == core.HostStopped {
+				pr.stopped = append(pr.stopped, hr.Host)
+				continue
+			}
+			b.book.AdoptHost(hr.Pool, hr.Host)
+		}
+	}
+	running := make(map[core.StepID]bool)
+	for _, cellID := range b.cellIDs() {
+		snap, ok := b.cells[cellID].(CellSnapshotter)
+		if !ok {
+			continue
+		}
+		for _, ch := range snap.SnapshotCell() {
+			pr, ok := b.pools[ch.Pool]
+			if !ok {
+				continue
+			}
+			b.placer.AddHost(ch.Pool, ch.Host, pr.spec.SlotsPerHost)
+			b.book.AdoptHost(ch.Pool, ch.Host)
+			if ch.Tainted {
+				b.placer.SetDraining(ch.Pool, ch.Host, true)
+			}
+			b.placer.RestorePlaced(ch.Pool, ch.Host, ch.Steps, b.clk.Now())
+			for _, s := range ch.Steps {
+				running[s.ID] = true
+				b.steps[s.ID] = &stepMeta{step: s, pool: ch.Pool, enqueuedAt: b.clk.Now(), started: true}
+			}
+		}
+	}
+	// Replay the ledger: anything queued/requeued/started that neither
+	// finished nor still runs is resubmitted. Arrivals are also fed back
+	// into the demand ledger's current slot via Submit's normal path.
+	type lastState struct {
+		state string
+		step  core.Step
+	}
+	last := make(map[core.StepID]*lastState)
+	var order []core.StepID
+	for _, rec := range past {
+		if rec.Kind != recorder.KindStepState && rec.Kind != recorder.KindDemandArrival {
+			continue
+		}
+		if rec.Kind == recorder.KindDemandArrival {
+			var p struct {
+				Step core.Step `json:"step"`
+			}
+			if err := jsonUnmarshal(rec.Payload, &p); err != nil {
+				continue
+			}
+			if _, ok := last[p.Step.ID]; !ok {
+				last[p.Step.ID] = &lastState{state: "arrived", step: p.Step}
+				order = append(order, p.Step.ID)
+			} else {
+				last[p.Step.ID].step = p.Step
+			}
+			continue
+		}
+		var p stepStatePayload
+		if err := jsonUnmarshal(rec.Payload, &p); err != nil {
+			continue
+		}
+		if ls, ok := last[p.Step]; ok {
+			ls.state = p.State
+		}
+	}
+	resubmitted := 0
+	for _, id := range order {
+		ls := last[id]
+		switch ls.state {
+		case "finished", "failed", "lost":
+			continue
+		}
+		if running[id] {
+			continue
+		}
+		if err := b.Submit(ls.step); err != nil {
+			return fmt.Errorf("controller: recovery resubmit %s: %w", id, err)
+		}
+		resubmitted++
+	}
+	b.rec.Record(recorder.KindRunMeta, map[string]any{
+		"recovered":   true,
+		"resubmitted": resubmitted,
+	})
+	return b.Tick(ctx)
+}
+
+func jsonUnmarshal(raw []byte, v any) error { return json.Unmarshal(raw, v) }

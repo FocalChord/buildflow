@@ -94,3 +94,33 @@ type CellPort interface {
 	// Events drains cell-plane events since the last call.
 	Events(ctx context.Context) ([]CellEvent, error)
 }
+
+// HostRecord is one provider-side host in a recovery snapshot (I5).
+type HostRecord struct {
+	Pool  core.PoolKey
+	Host  core.HostID
+	State core.HostState
+}
+
+// CellHostSnapshot is one cell host and its running steps in a recovery
+// snapshot (I5).
+type CellHostSnapshot struct {
+	Pool    core.PoolKey
+	Host    core.HostID
+	Tainted bool
+	Steps   []core.Step
+}
+
+// CloudSnapshotter is implemented by cloud ports that can enumerate live
+// provider state for brain recovery.
+type CloudSnapshotter interface {
+	// SnapshotHosts lists non-terminated hosts, deterministically ordered.
+	SnapshotHosts() []HostRecord
+}
+
+// CellSnapshotter is implemented by cell ports that can enumerate cell
+// state for brain recovery.
+type CellSnapshotter interface {
+	// SnapshotCell lists joined hosts with their running steps.
+	SnapshotCell() []CellHostSnapshot
+}
