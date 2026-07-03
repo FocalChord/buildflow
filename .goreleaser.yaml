@@ -1,0 +1,42 @@
+version: 2
+
+project_name: buildflow
+
+builds:
+  - id: buildflow
+    main: ./cmd/buildflow
+    binary: buildflow
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X github.com/buildflow-dev/buildflow/internal/version.Version={{.Version}}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    # Reproducible builds: strip local paths and pin the modification time.
+    flags:
+      - -trimpath
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - scenarios/*.yaml
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^chore:"
+
+release:
+  draft: true

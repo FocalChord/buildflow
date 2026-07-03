@@ -24,6 +24,7 @@ func LoadFile(path string) (*Spec, error) {
 	if err := s.Validate(); err != nil {
 		return nil, fmt.Errorf("scenario: %s: %w", path, err)
 	}
+	s.Dir = filepath.Dir(path)
 	return &s, nil
 }
 

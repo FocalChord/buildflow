@@ -103,6 +103,9 @@ type Assertions struct {
 
 // Spec is one named world.
 type Spec struct {
+	// Dir is the directory the spec was loaded from (set by LoadFile);
+	// relative paths inside the spec resolve against it.
+	Dir      string          `json:"-"`
 	Name     string          `json:"name"`
 	Seed     uint64          `json:"seed"`
 	Duration config.Duration `json:"duration"`
@@ -116,6 +119,9 @@ type Spec struct {
 	Workload struct {
 		Waves []simworkload.Wave `json:"waves,omitempty"`
 		Crons []CronReg          `json:"crons,omitempty"`
+		// TraceFile replays a recorded demand trace (JSONL of
+		// simworkload.TraceEntry), resolved relative to the spec's dir.
+		TraceFile string `json:"trace_file,omitempty"`
 	} `json:"workload"`
 	Cloud CloudSpec `json:"cloud,omitempty"`
 	// JoinP50 is host join latency in the cell (default 20s).

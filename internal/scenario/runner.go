@@ -1,11 +1,14 @@
 package scenario
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -146,6 +149,16 @@ func Run(spec *Spec) (*Result, error) {
 	// --- workload ---
 	for _, w := range spec.Workload.Waves {
 		wl.AddWave(w)
+	}
+	if tf := spec.Workload.TraceFile; tf != "" {
+		if !filepath.IsAbs(tf) {
+			tf = filepath.Join(spec.Dir, tf)
+		}
+		entries, err := loadTrace(tf)
+		if err != nil {
+			return nil, fmt.Errorf("scenario %s: %w", spec.Name, err)
+		}
+		wl.AddTrace(entries)
 	}
 	end := Anchor.Add(spec.Duration.Std())
 	for _, cr := range spec.Workload.Crons {
@@ -500,3 +513,33 @@ func cronLedgerKeys(spec *Spec, cr CronReg) []ledger.Key {
 }
 
 func jsonUnmarshal(raw []byte, v any) error { return json.Unmarshal(raw, v) }
+
+// loadTrace reads a recorded demand trace (JSONL of simworkload.TraceEntry).
+func loadTrace(path string) ([]simworkload.TraceEntry, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("trace: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	var out []simworkload.TraceEntry
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var te simworkload.TraceEntry
+		if err := json.Unmarshal([]byte(line), &te); err != nil {
+			return nil, fmt.Errorf("trace %s: %w", path, err)
+		}
+		out = append(out, te)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("trace %s: %w", path, err)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("trace %s: empty", path)
+	}
+	return out, nil
+}

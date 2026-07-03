@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to Buildflow are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning
+follows [SemVer](https://semver.org) with the compatibility policy in
+[docs/compatibility.md](docs/compatibility.md).
+
+## [1.0.0] - 2026-07-04
+
+First production release: the complete CI/CD-first autoscaler specified in
+[design-doc.md](design-doc.md).
+
+### Added
+- **Control plane**: demand ledger with four forecast horizons (weekly
+  seasonal EWMA, cron calendar, pipeline-DAG lookahead, leading
+  indicators); empirical per-step duration/outcome oracle; newsvendor warm
+  inventory sizing with asymmetric hysteretic shrink; cohort placer
+  (shape-segregated pools, finish-time cohorts, residual-work drain
+  selection, cache affinity, deadline shifting); two-loop controller with
+  per-rung circuit breakers, ordered fallback chains, and token-bucket
+  actuation; per-tenant QoS metering.
+- **Safety**: interruptibility contracts (PROTECTED / RESTARTABLE /
+  CHECKPOINTABLE) with a central N2 termination guard — unforgeable
+  single-spend receipts gate every destructive call; CHECKPOINTABLE
+  degrades to RESTARTABLE in v1 (no checkpoint engine — see roadmap).
+- **Order book**: truthful capacity ledger; the ask can never exceed the
+  inventory gap (the ICE-windup incident is structurally impossible).
+- **Wind Tunnel**: deterministic discrete-event simulator (SimCloud,
+  SimWorkload, SimCell) running the 13-scenario regression suite with
+  global invariants I1–I6 checked on every run, plus property-based fault
+  storms; same seed produces byte-identical flight-recorder output.
+- **Flight recorder**: versioned JSONL decision ledger
+  (`buildflow.flight/v1`) that doubles as the replay trace format.
+- **Providers**: AWS on aws-sdk-go-v2 (CreateFleet instant, receipt-gated
+  terminate/stop, stop/start warm resume with instance-type mutation, ASG
+  scale-in-protection reconciliation, spot-reclaim detection), contract-
+  tested against an in-repo fake EC2/ASG server with scriptable faults.
+- **Kubernetes cell adapter** on client-go (informers, taints, node
+  lifecycle), integration-tested against a real kube-apiserver via kwok.
+- **Operations**: two-knob configuration (per-class SLO + budget posture)
+  with strict validation and derived internals; Prometheus metrics; health
+  endpoints; structured logs; graceful freeze on shutdown; operator
+  runbook.
+- **Tooling**: `buildflow sim`, `buildflow demo`, `buildflow fakeaws`,
+  `buildflow brain`, `buildflow worldsim`, `buildflow version`.

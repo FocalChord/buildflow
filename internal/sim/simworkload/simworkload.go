@@ -275,3 +275,35 @@ func contractOf(s string) core.Contract {
 // brain_kill_midwave (I5). Truth (durations, outcomes) stays here, so
 // running steps finish identically regardless of which brain observes them.
 func (w *Workload) Rebind(b *controller.Brain) { w.brain = b }
+
+// TraceEntry is one recorded arrival with its ground truth — the same
+// shape the live E2E replays through ingest, so record and replay stay
+// symmetric across the simulator and the real system (feature 12/13).
+type TraceEntry struct {
+	AtMS       int64     `json:"at_ms"`
+	Step       core.Step `json:"step"`
+	DurationMS int64     `json:"duration_ms"`
+	Pass       bool      `json:"pass"`
+}
+
+// AddTrace schedules a recorded demand trace verbatim: arrivals at their
+// recorded offsets, truths taken from the recording instead of drawn from
+// a distribution ("replayed production traces", §4.8 SimWorkload).
+func (w *Workload) AddTrace(entries []TraceEntry) {
+	for _, te := range entries {
+		w.truth[te.Step.ID] = stepTruth{
+			dur:  time.Duration(te.DurationMS) * time.Millisecond,
+			pass: te.Pass,
+		}
+		step := te.Step
+		at := w.start.Add(time.Duration(te.AtMS) * time.Millisecond)
+		w.eng.Schedule(at, "trace-arrival", func() {
+			step.EnqueuedAt = w.eng.Now()
+			if err := w.submit(step); err != nil {
+				w.Rejected++
+				return
+			}
+			w.Submitted++
+		})
+	}
+}
