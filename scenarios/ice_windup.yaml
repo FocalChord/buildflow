@@ -1,0 +1,41 @@
+# The production incident (design §4.8): one AZ's instance type hits zero
+# capacity mid-burst. The order book must make windup impossible.
+name: ice_windup
+seed: 2
+duration: 3h
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "3m", posture: aggressive}
+  pools:
+    - tier: 4
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 4
+      fallback:
+        - {instance_type: m7g.4xlarge, zone: az-a}
+        - {instance_type: m7g.4xlarge, zone: az-b}
+        - {instance_type: m6g.4xlarge, zone: az-a}
+  tenancy: {burst_credits: 2000, refill_per_minute: 500}
+cloud:
+  ice:
+    # Rung 0 dies mid-burst and stays dead for 45 minutes.
+    - {instance_type: m7g.4xlarge, zone: az-a, from: 1h5m, until: 1h50m}
+workload:
+  waves:
+    - at: 1h
+      over: 12m
+      steps: 500
+      class: interactive
+      tier_mix: {"4": 1.0}
+      duration_p50: "9m"
+      duration_sigma: 0.5
+      repos: 60
+assert:
+  p95_time_to_start:
+    interactive: "3m"
+  min_started: 500
+  max_pending_at_end: 0
+  all_submitted: true
+  custom: [no_ghost_asks]

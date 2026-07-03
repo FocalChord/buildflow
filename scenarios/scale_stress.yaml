@@ -1,0 +1,38 @@
+# Burst toward tens of thousands of concurrent steps (§0: single tenants
+# burst to thousands): controller decision latency stays bounded and the
+# ledger stays truthful at scale.
+name: scale_stress
+seed: 13
+duration: 2h30m
+tick: 30s
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "5m", posture: aggressive}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 16
+      fallback:
+        - {instance_type: m7g.4xlarge, zone: az-a}
+        - {instance_type: m7g.4xlarge, zone: az-b}
+  tenancy: {burst_credits: 20000, refill_per_minute: 5000}
+workload:
+  waves:
+    - at: 30m
+      over: 10m
+      steps: 12000
+      class: interactive
+      duration_p50: "18m"
+      duration_sigma: 0.4
+      repos: 400
+      lookahead_lead: "5m"
+assert:
+  p95_time_to_start:
+    interactive: "5m"
+  min_started: 12000
+  max_pending_at_end: 0
+  all_submitted: true
+  max_launches_per_minute: 2000

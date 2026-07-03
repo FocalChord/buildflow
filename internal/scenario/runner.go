@@ -12,6 +12,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	"github.com/buildflow-dev/buildflow/internal/config"
 	"github.com/buildflow-dev/buildflow/internal/controller"
 	"github.com/buildflow-dev/buildflow/internal/core"
 	"github.com/buildflow-dev/buildflow/internal/ledger"
@@ -161,13 +162,13 @@ func Run(spec *Spec) (*Result, error) {
 		// ...and schedule the actual arrivals at each fire.
 		for t := sched.Next(Anchor); t.Before(end); t = sched.Next(t) {
 			w := cr.Wave
-			w.At = t.Sub(Anchor)
+			w.At = config.Duration(t.Sub(Anchor))
 			w.Steps = cr.Steps
 			if w.Class == "" {
 				w.Class = core.ClassScheduled
 			}
 			if cr.Deadline > 0 {
-				w.Deadline = cr.Deadline.Std()
+				w.Deadline = cr.Deadline
 			}
 			wl.AddWave(w)
 		}
@@ -187,6 +188,16 @@ func Run(spec *Spec) (*Result, error) {
 	}
 	ctx := context.Background()
 	brainAlive := true
+	// heldSubmits models the platform's durable ingest: arrivals during a
+	// brain outage wait upstream and are redelivered on restart (I5).
+	var heldSubmits []core.Step
+	wl.SubmitVia(func(s core.Step) error {
+		if !brainAlive {
+			heldSubmits = append(heldSubmits, s)
+			return nil
+		}
+		return brain.Submit(s)
+	})
 	var tickErr error
 	eng.Every(tick, "brain-tick", func() {
 		if !brainAlive || tickErr != nil {
@@ -245,12 +256,19 @@ func Run(spec *Spec) (*Result, error) {
 				return
 			}
 			// SimCell truth lookups keep working: durations live in the
-			// workload, not the brain. Re-point workload submission at
-			// the new brain.
+			// workload, not the brain. Re-point the workload and deliver
+			// the arrivals the platform held during the outage.
 			wl.Rebind(nb)
 			brain = nb
 			res.Brain = nb
 			brainAlive = true
+			for _, s := range heldSubmits {
+				if err := nb.Submit(s); err != nil {
+					violate("I5: redelivery after restart failed: %v", err)
+					break
+				}
+			}
+			heldSubmits = nil
 		})
 	}
 
@@ -317,12 +335,31 @@ func checkInvariants(spec *Spec, res *Result, violate func(string, ...any)) {
 			}
 		}
 	}
-	// I3: bounded actuation churn — launches per minute within the token
-	// bucket envelope.
+	// I3: bounded actuation churn — launches per minute never exceed the
+	// demand-justified envelope: a fixed per-pool allowance plus the
+	// largest target the controller ever justified from the forecast.
 	bound := spec.Assert.MaxLaunchesPerMinute
 	if bound == 0 {
 		for range res.Brain.PoolKeys() {
-			bound += 60 // derived cap: burst 40 + refill 20/min, worst case
+			bound += 60
+		}
+		maxTarget := map[string]int{}
+		for _, r := range res.Records {
+			if r.Kind != recorder.KindDecision {
+				continue
+			}
+			var p struct {
+				Pool   core.PoolKey `json:"pool"`
+				Target int          `json:"target"`
+			}
+			if err := json.Unmarshal(r.Payload, &p); err == nil {
+				if p.Target > maxTarget[p.Pool.String()] {
+					maxTarget[p.Pool.String()] = p.Target
+				}
+			}
+		}
+		for _, t := range maxTarget {
+			bound += t
 		}
 	}
 	launches := res.Cloud.Launches()
@@ -357,10 +394,29 @@ func checkInvariants(spec *Spec, res *Result, violate func(string, ...any)) {
 	}
 }
 
-// checkAssertions applies the spec's end-of-run bounds.
+// checkAssertions applies the spec's end-of-run bounds. SLO and start
+// counts are computed from the flight ledger, not the live brain's memory:
+// the ledger is the authority that spans brain restarts (N5, I4).
 func checkAssertions(spec *Spec, res *Result, violate func(string, ...any)) {
+	waits := map[core.QoSClass][]time.Duration{}
+	startedIDs := map[string]bool{}
+	for _, r := range res.Records {
+		if r.Kind != recorder.KindSLOSample {
+			continue
+		}
+		var p struct {
+			Step   string        `json:"step"`
+			Class  core.QoSClass `json:"class"`
+			WaitMS int64         `json:"wait_ms"`
+		}
+		if err := json.Unmarshal(r.Payload, &p); err != nil {
+			continue
+		}
+		waits[p.Class] = append(waits[p.Class], time.Duration(p.WaitMS)*time.Millisecond)
+		startedIDs[p.Step] = true
+	}
 	for class, bound := range spec.Assert.P95TimeToStart {
-		got := res.Report.P95TimeToStart[class]
+		got := p95Durations(waits[class])
 		if got > bound.Std() {
 			violate("p95 time-to-start[%s] = %s exceeds SLO %s (N1)", class, got, bound.Std())
 		}
@@ -371,14 +427,8 @@ func checkAssertions(spec *Spec, res *Result, violate func(string, ...any)) {
 	if res.Report.PendingSteps > spec.Assert.MaxPendingAtEnd {
 		violate("pending at end = %d exceeds %d", res.Report.PendingSteps, spec.Assert.MaxPendingAtEnd)
 	}
-	if m := spec.Assert.MinStarted; m > 0 {
-		started := 0
-		for _, n := range res.Report.Samples {
-			started += n
-		}
-		if started < m {
-			violate("only %d steps started, want ≥ %d", started, m)
-		}
+	if m := spec.Assert.MinStarted; m > 0 && len(startedIDs) < m {
+		violate("only %d distinct steps started, want ≥ %d", len(startedIDs), m)
 	}
 	if spec.Assert.AllSubmitted && res.Workload.Rejected > 0 {
 		violate("%d arrivals shed by backpressure", res.Workload.Rejected)

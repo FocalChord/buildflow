@@ -1,0 +1,33 @@
+# Duration predictions 3x too short: the other direction of oracle error.
+name: oracle_wrong_under
+seed: 9
+duration: 3h
+oracle_error_factor: 0.3333
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "4m", posture: balanced}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+  tenancy: {burst_credits: 2000, refill_per_minute: 400}
+workload:
+  waves:
+    - at: 1h
+      over: 12m
+      steps: 400
+      class: interactive
+      duration_p50: "7m"
+      duration_sigma: 0.5
+assert:
+  p95_time_to_start:
+    interactive: "4m"
+  min_started: 400
+  max_pending_at_end: 0
+  all_submitted: true

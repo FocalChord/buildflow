@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/buildflow-dev/buildflow/internal/clock"
@@ -75,9 +76,11 @@ type Nop struct{}
 func (Nop) Record(string, any) {}
 
 // Stream writes records to an io.Writer as JSON lines while maintaining a
-// running SHA-256 of the bytes written. It is not safe for concurrent use;
-// callers in the live runtime serialize through the control loop.
+// running SHA-256 of the bytes written. It is safe for concurrent use: the
+// ingest path acknowledges arrivals by recording them durably (I5), so
+// writers outside the control loop exist by design.
 type Stream struct {
+	mu  sync.Mutex
 	clk clock.Clock
 	w   *bufio.Writer
 	h   hash.Hash
@@ -92,6 +95,8 @@ func NewStream(clk clock.Clock, w io.Writer) *Stream {
 
 // Record implements Recorder.
 func (s *Stream) Record(kind string, payload any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.err != nil {
 		return
 	}
@@ -118,6 +123,8 @@ func (s *Stream) Record(kind string, payload any) {
 // Flush drains buffered output and returns the first error encountered by
 // any prior operation.
 func (s *Stream) Flush() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.err != nil {
 		return s.err
 	}
@@ -127,8 +134,14 @@ func (s *Stream) Flush() error {
 // Hash returns the hex SHA-256 of all bytes recorded so far. Two runs with
 // the same seed must return equal hashes (I6).
 func (s *Stream) Hash() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return hex.EncodeToString(s.h.Sum(nil))
 }
 
 // Seq returns the number of records written.
-func (s *Stream) Seq() uint64 { return s.seq }
+func (s *Stream) Seq() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.seq
+}

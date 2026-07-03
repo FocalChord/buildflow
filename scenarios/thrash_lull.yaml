@@ -1,0 +1,43 @@
+# Wave, 12-minute lull, wave (design failure 4): hysteresis must hold warm
+# capacity through the lull instead of liquidating and repurchasing.
+name: thrash_lull
+seed: 4
+duration: 3h30m
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "2m", posture: balanced}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+  tenancy: {burst_credits: 2000, refill_per_minute: 400}
+workload:
+  waves:
+    - at: 1h
+      over: 8m
+      steps: 400
+      class: interactive
+      duration_p50: "5m"
+      duration_sigma: 0.4
+    # The lull: roughly 1h20m → 1h32m, then the second wave.
+    - at: 1h32m
+      over: 8m
+      steps: 400
+      class: interactive
+      duration_p50: "5m"
+      duration_sigma: 0.4
+assert:
+  p95_time_to_start:
+    interactive: "2m"
+  min_started: 800
+  max_pending_at_end: 0
+  all_submitted: true
+  quiet_windows:
+    - {from: 1h20m, until: 1h32m}
+  custom: [no_lull_liquidation]

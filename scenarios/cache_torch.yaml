@@ -1,0 +1,38 @@
+# max-host-age rotation under load (F7, Appendix A max_node_age):
+# cohort-scheduled and priced, never a synchronized purge.
+name: cache_torch
+seed: 11
+duration: 6h
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "3m", posture: aggressive}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      max_host_age: "2h"
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+  tenancy: {burst_credits: 2000, refill_per_minute: 400}
+workload:
+  waves:
+    # Continuous load for six hours: rotation must happen under traffic.
+    - at: 30m
+      over: 15m
+      steps: 120
+      class: interactive
+      duration_p50: "6m"
+      duration_sigma: 0.5
+      repeat: 20m
+      times: 14
+assert:
+  p95_time_to_start:
+    interactive: "3m"
+  min_started: 1800
+  max_pending_at_end: 0
+  all_submitted: true
+  custom: [rotation_cohorts]

@@ -135,7 +135,7 @@ func New(clk clock.Clock, rec recorder.Recorder, cfg *config.Config, cloud Cloud
 		caps:       contracts.Capabilities{}, // v1: no checkpoint engine (§4.4)
 		cloud:      cloud,
 		cells:      make(map[core.CellID]CellPort),
-		ledger:     ledger.New(clk, rec),
+		ledger:     ledger.New(clk),
 		oracle:     orc,
 		pred:       pred,
 		book:       orderbook.New(clk, rec),
@@ -222,14 +222,22 @@ func (b *Brain) Book() *orderbook.Book { return b.book }
 // Guard exposes the N2 guard (metrics, tests).
 func (b *Brain) Guard() *contracts.Guard { return b.guard }
 
+type arrivalPayload struct {
+	Step core.Step `json:"step"`
+}
+
 // Submit queues a step arrival for the next tick. Safe for concurrent use;
-// sheds beyond inboxCap (bounded queues everywhere).
+// sheds beyond inboxCap (bounded queues everywhere). Acceptance IS the
+// durable demand.arrival record: a submission the brain acknowledged can
+// always be recovered from the flight ledger, even if the brain dies
+// before ingesting it (I5). The record doubles as the replay trace format.
 func (b *Brain) Submit(s core.Step) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if len(b.inbox) >= inboxCap {
 		return fmt.Errorf("%w: %d queued", ErrBackpressure, len(b.inbox))
 	}
+	b.rec.Record(recorder.KindDemandArrival, arrivalPayload{Step: s})
 	b.inbox = append(b.inbox, s)
 	return nil
 }
@@ -329,7 +337,7 @@ func (b *Brain) ingest() error {
 		if err != nil {
 			return err
 		}
-		b.ledger.Observe(ledger.KeyOf(cell, s, pool.Lane), s)
+		b.ledger.Observe(ledger.KeyOf(cell, s, pool.Lane))
 		if err := b.placer.Enqueue(pool, s); err != nil {
 			// Lane backstop tripping means routing is buggy; refuse loudly.
 			return err
@@ -501,7 +509,7 @@ func (b *Brain) applyTarget(ctx context.Context, pr *poolRuntime) {
 	active := 0
 	draining := 0
 	for _, h := range b.placer.Hosts(pr.key) {
-		if b.isDraining(pr.key, h) {
+		if b.placer.Draining(pr.key, h) {
 			draining++
 		} else {
 			active++
@@ -532,8 +540,12 @@ func (b *Brain) applyTarget(ctx context.Context, pr *poolRuntime) {
 
 // place serves the pool's positive gap down the claim ladder: resume
 // stopped hosts, then cold orders on the first healthy fallback rung, all
-// under the actuation token bucket (N3).
+// under the actuation token bucket (N3). The bucket's capacity scales with
+// the pool target so a legitimate Monday scale-out is not throttled, while
+// recovery after a drought stays a ramp proportional to the fleet, never a
+// herd (ice_windup).
 func (b *Brain) place(ctx context.Context, pr *poolRuntime) {
+	pr.bucket.scaleCapacity(float64(b.book.Target(pr.key)))
 	gap := b.book.Gap(pr.key)
 	if gap <= 0 {
 		b.assign(ctx, pr)
@@ -623,6 +635,12 @@ func (b *Brain) rotate(ctx context.Context, pr *poolRuntime) {
 	if len(old) == 0 {
 		return
 	}
+	// Rotation is cohort-paced: a twentieth of the fleet per tick at most,
+	// so hosts that were born together never die together (cache_torch).
+	cap := len(b.placer.Hosts(pr.key))/20 + 1
+	if len(old) > cap {
+		old = old[:cap]
+	}
 	n := pr.bucket.take(len(old))
 	for _, h := range old[:n] {
 		b.placer.SetDraining(pr.key, h, true)
@@ -648,7 +666,7 @@ func (b *Brain) dispose(ctx context.Context, pr *poolRuntime) {
 	for _, h := range empty {
 		warmSlots := 0
 		for _, wh := range b.placer.Hosts(pr.key) {
-			if wh == h || b.isDraining(pr.key, wh) {
+			if wh == h || b.placer.Draining(pr.key, wh) {
 				continue
 			}
 			used, slots := b.placer.HostLoad(pr.key, wh)
@@ -702,20 +720,11 @@ func (b *Brain) taint(ctx context.Context, pool core.PoolKey, h core.HostID, on 
 	return cell.Taint(ctx, pool, h, on)
 }
 
-func (b *Brain) isDraining(k core.PoolKey, h core.HostID) bool {
-	for _, d := range b.drainingHosts(k) {
-		if d == h {
-			return true
-		}
-	}
-	return false
-}
-
 // drainingHosts lists hosts currently marked draining, deterministically.
 func (b *Brain) drainingHosts(k core.PoolKey) []core.HostID {
 	var out []core.HostID
 	for _, h := range b.placer.Hosts(k) {
-		if b.placerDraining(k, h) {
+		if b.placer.Draining(k, h) {
 			out = append(out, h)
 		}
 	}
@@ -817,10 +826,6 @@ func p95(samples []time.Duration) time.Duration {
 		idx = 0
 	}
 	return sorted[idx]
-}
-
-func (b *Brain) placerDraining(k core.PoolKey, h core.HostID) bool {
-	return b.placer.Draining(k, h)
 }
 
 // Recover reconciles a fresh brain against the world after a predecessor
@@ -926,3 +931,7 @@ func (b *Brain) Recover(ctx context.Context, past []recorder.Record) error {
 }
 
 func jsonUnmarshal(raw []byte, v any) error { return json.Unmarshal(raw, v) }
+
+// OpenSteps counts steps the brain still tracks (queued or running) — the
+// soak_week bounded-state probe.
+func (b *Brain) OpenSteps() int { return len(b.steps) }

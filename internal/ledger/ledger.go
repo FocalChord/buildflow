@@ -17,7 +17,6 @@ import (
 
 	"github.com/buildflow-dev/buildflow/internal/clock"
 	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
 )
 
 // Key identifies one demand stream. Demand is measured at the step level
@@ -90,7 +89,6 @@ type cronEntry struct {
 // the ingest/control loop (I6).
 type Ledger struct {
 	clk  clock.Clock
-	rec  recorder.Recorder
 	keys map[Key]*keyState
 	// impulses per key, kept sorted by time.
 	impulses map[Key][]Impulse
@@ -98,11 +96,10 @@ type Ledger struct {
 	slotOpen time.Time
 }
 
-// New returns an empty ledger on clk, recording arrivals to rec.
-func New(clk clock.Clock, rec recorder.Recorder) *Ledger {
+// New returns an empty ledger on clk.
+func New(clk clock.Clock) *Ledger {
 	l := &Ledger{
 		clk:      clk,
-		rec:      rec,
 		keys:     make(map[Key]*keyState),
 		impulses: make(map[Key][]Impulse),
 	}
@@ -177,18 +174,12 @@ func (s *keyState) fold(idx int) {
 	s.m2[idx] = alpha*x*x + (1-alpha)*s.m2[idx]
 }
 
-type arrivalPayload struct {
-	Step core.Step `json:"step"`
-	Key  string    `json:"key"`
-}
-
-// Observe records a step arrival under its routed demand key: it trains the
-// seasonal baseline and writes the demand.arrival flight record that doubles
-// as the replay trace format (feature 12/13).
-func (l *Ledger) Observe(k Key, s core.Step) {
+// Observe trains the seasonal baseline with one step arrival under its
+// routed demand key. The durable demand.arrival flight record is written by
+// the ingest path at acknowledgment time (I5), not here.
+func (l *Ledger) Observe(k Key) {
 	l.Tick()
 	l.state(k).cur++
-	l.rec.Record(recorder.KindDemandArrival, arrivalPayload{Step: s, Key: k.String()})
 }
 
 // RegisterImpulse adds a one-shot expected arrival (horizons c and d:

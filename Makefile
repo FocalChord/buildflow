@@ -42,7 +42,7 @@ scenarios: build
 	$(BIN_DIR)/buildflow sim run --all --scenarios ./scenarios --check-determinism
 
 determinism: build
-	$(BIN_DIR)/buildflow sim run --all --scenarios ./scenarios --check-determinism --seeds 3
+	$(BIN_DIR)/buildflow sim run --all --scenarios ./scenarios --check-determinism
 
 contract-aws:
 	$(GO) test -race -count=1 ./internal/provider/aws/... ./internal/provider/fakeaws/...

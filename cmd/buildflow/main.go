@@ -20,6 +20,7 @@ func main() {
 		SilenceErrors: true,
 	}
 
+	root.AddCommand(newSimCmd())
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print the buildflow version",

@@ -1,0 +1,52 @@
+# 8x batch into a fleet fragmented by 1x work (design failure 3): shape
+# pools + surge lanes must keep pending age bounded.
+name: large_tier_starvation
+seed: 3
+duration: 3h
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "3m", posture: aggressive}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+    - tier: 8
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 2
+      fallback:
+        - {instance_type: m7g.8xlarge, zone: az-a}
+        - {instance_type: m7g.8xlarge, zone: az-b}
+  tenancy: {burst_credits: 3000, refill_per_minute: 500}
+workload:
+  waves:
+    # Background 1x noise keeps the small pool busy...
+    - at: 30m
+      over: 90m
+      steps: 900
+      class: interactive
+      tier_mix: {"1": 1.0}
+      duration_p50: "6m"
+      duration_sigma: 0.5
+    # ...and a premium customer drops an 8x batch into the middle of it.
+    - at: 1h10m
+      over: 3m
+      steps: 48
+      class: interactive
+      tier_mix: {"8": 1.0}
+      duration_p50: "25m"
+      duration_sigma: 0.4
+      tenant: premium
+      repos: 6
+assert:
+  p95_time_to_start:
+    interactive: "3m"
+  min_started: 948
+  max_pending_at_end: 0
+  all_submitted: true
+  custom: [bounded_8x_wait]

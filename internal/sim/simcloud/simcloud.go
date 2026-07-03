@@ -93,8 +93,9 @@ type Cloud struct {
 
 	// violations counts destructive calls that arrived without a valid
 	// receipt — the I1 sensor at the provider boundary.
-	violations int
-	launches   []time.Time
+	violations   int
+	launches     []time.Time
+	terminations []time.Time
 }
 
 // New returns a Cloud on the engine with the given physics.
@@ -255,6 +256,7 @@ func (c *Cloud) Terminate(_ context.Context, pool core.PoolKey, host core.HostID
 		return fmt.Errorf("simcloud: unknown host %s", host)
 	}
 	h.state = core.HostTerminated
+	c.terminations = append(c.terminations, c.eng.Now())
 	if c.OnHostQuiet != nil {
 		c.OnHostQuiet(host)
 	}
@@ -349,3 +351,11 @@ func (c *Cloud) SnapshotHosts() []controller.HostRecord {
 
 // LiveHosts counts non-terminated, non-stopped hosts (assertions).
 func (c *Cloud) LiveHosts() int { return c.liveCount() }
+
+// Terminations returns instants of Buildflow-initiated terminations
+// (thrash_lull / cell_failover churn checks).
+func (c *Cloud) Terminations() []time.Time {
+	out := make([]time.Time, len(c.terminations))
+	copy(out, c.terminations)
+	return out
+}

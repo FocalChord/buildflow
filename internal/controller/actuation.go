@@ -11,6 +11,7 @@ import (
 // (ice_windup: recovery launch rate ≤ token bucket).
 type bucket struct {
 	clk          clock.Clock
+	base         float64
 	capacity     float64
 	refillPerSec float64
 	tokens       float64
@@ -20,10 +21,31 @@ type bucket struct {
 func newBucket(clk clock.Clock, capacity int, refillPerMin float64) *bucket {
 	return &bucket{
 		clk:          clk,
+		base:         float64(capacity),
 		capacity:     float64(capacity),
 		refillPerSec: refillPerMin / 60,
 		tokens:       float64(capacity),
 		last:         clk.Now(),
+	}
+}
+
+// scaleCapacity tracks the bucket ceiling to max(base, dynamic) and credits
+// tokens for genuine ceiling growth. The credit is what separates a
+// legitimate Monday scale-out (demand grew → capacity grew → spend it once)
+// from a thundering herd (demand flat → re-placements pay from the refill
+// drip only). The order book separately caps every ask at the inventory
+// gap, so the bucket's whole job is pacing churn (N3, I3).
+func (b *bucket) scaleCapacity(dynamic float64) {
+	c := b.base
+	if dynamic > c {
+		c = dynamic
+	}
+	if c > b.capacity {
+		b.tokens += c - b.capacity
+	}
+	b.capacity = c
+	if b.tokens > b.capacity {
+		b.tokens = b.capacity
 	}
 }
 

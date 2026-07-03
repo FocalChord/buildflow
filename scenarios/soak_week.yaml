@@ -1,0 +1,54 @@
+# Seven simulated days of realistic weekly demand (P1): no state leaks,
+# bounded memory, no metric drift.
+name: soak_week
+seed: 12
+duration: 168h
+tick: 30s
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "3m", posture: balanced}
+    scheduled:   {slo_p95_time_to_start: "15m", posture: frugal}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      max_host_age: "72h"
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+  tenancy: {burst_credits: 2000, refill_per_minute: 400}
+workload:
+  crons:
+    # Nightly batch at 02:00 every day.
+    - spec: "0 2 * * *"
+      steps: 80
+      deadline: "4h"
+      wave: {duration_p50: "12m", duration_sigma: 0.5, tenant: nightly}
+  waves:
+    # Workday waves: morning and afternoon pushes, five weekdays.
+    - at: 9h
+      over: 40m
+      steps: 250
+      class: interactive
+      duration_p50: "7m"
+      duration_sigma: 0.6
+      repeat: 24h
+      times: 4
+    - at: 14h
+      over: 40m
+      steps: 200
+      class: interactive
+      duration_p50: "7m"
+      duration_sigma: 0.6
+      repeat: 24h
+      times: 4
+assert:
+  p95_time_to_start:
+    interactive: "3m"
+  min_started: 2600
+  max_pending_at_end: 0
+  all_submitted: true
+  custom: [bounded_state]

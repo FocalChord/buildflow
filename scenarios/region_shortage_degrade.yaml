@@ -1,0 +1,58 @@
+# All fallbacks exhausted (N4's worst case): degradation must be legible —
+# deferrable load parks, PROTECTED lanes are preserved on existing
+# capacity, failures are attributed, and zero ghost asks remain.
+name: region_shortage_degrade
+seed: 5
+duration: 4h
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "3m", posture: aggressive}
+    scheduled:   {slo_p95_time_to_start: "30m", posture: frugal}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+        - {instance_type: m6g.2xlarge, zone: az-a}
+  tenancy: {burst_credits: 2000, refill_per_minute: 400}
+cloud:
+  ice:
+    # The whole region dries up for every rung, 75 minutes.
+    - {instance_type: m7g.2xlarge, zone: "*", from: 1h10m, until: 2h25m}
+    - {instance_type: m6g.2xlarge, zone: "*", from: 1h10m, until: 2h25m}
+workload:
+  waves:
+    # Pre-shortage load establishes warm capacity, some of it PROTECTED
+    # and long-running: these lanes must survive the drought untouched.
+    - at: 40m
+      over: 15m
+      steps: 150
+      class: interactive
+      contract_mix: {RESTARTABLE: 0.85, PROTECTED: 0.15}
+      duration_p50: "45m"
+      duration_sigma: 0.3
+    # Mid-shortage: a burst far beyond held capacity + deferrable work.
+    - at: 1h20m
+      over: 10m
+      steps: 700
+      class: interactive
+      duration_p50: "12m"
+      duration_sigma: 0.5
+    - at: 1h25m
+      over: 10m
+      steps: 150
+      class: scheduled
+      deadline: "2h30m"
+      duration_p50: "10m"
+      duration_sigma: 0.5
+assert:
+  # Post-shortage recovery must eventually serve everyone.
+  min_started: 1000
+  max_pending_at_end: 0
+  all_submitted: true
+  custom: [shortage_legibility, protected_never_spot]

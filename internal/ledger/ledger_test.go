@@ -7,7 +7,6 @@ import (
 	"github.com/buildflow-dev/buildflow/internal/clock"
 	"github.com/buildflow-dev/buildflow/internal/core"
 	"github.com/buildflow-dev/buildflow/internal/ledger"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
 )
 
 // Monday 2026-03-02 00:00 UTC.
@@ -15,20 +14,16 @@ var monday = time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 
 var key = ledger.Key{Cell: "cell-a", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive, Lane: core.LaneOnDemand}
 
-func step() core.Step {
-	return core.Step{ID: "s", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive}
-}
-
 // trainWeeks replays `perSlot` arrivals into the 08:55 slot every Monday for
 // n weeks, returning the ledger positioned at the following Monday 00:00.
 func trainWeeks(t *testing.T, n int, perSlot int) (*ledger.Ledger, *clock.Virtual) {
 	t.Helper()
 	clk := clock.NewVirtual(monday)
-	l := ledger.New(clk, recorder.Nop{})
+	l := ledger.New(clk)
 	for range n {
 		clk.Set(clk.Now().Truncate(24 * time.Hour).Add(8*time.Hour + 55*time.Minute))
 		for range perSlot {
-			l.Observe(key, step())
+			l.Observe(key)
 		}
 		// Jump to next Monday 00:00.
 		clk.Set(clk.Now().Truncate(24 * time.Hour).Add(7 * 24 * time.Hour))
@@ -75,7 +70,7 @@ func TestForecastCombinesSeasonalAndImpulses(t *testing.T) {
 
 func TestCronCalendarIsCommittedDemand(t *testing.T) {
 	clk := clock.NewVirtual(monday)
-	l := ledger.New(clk, recorder.Nop{})
+	l := ledger.New(clk)
 	if err := l.RegisterCron("58 8 * * *", key, 40); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +89,7 @@ func TestCronCalendarIsCommittedDemand(t *testing.T) {
 
 func TestImpulsesPruneAfterPassing(t *testing.T) {
 	clk := clock.NewVirtual(monday)
-	l := ledger.New(clk, recorder.Nop{})
+	l := ledger.New(clk)
 	l.RegisterImpulse(ledger.Impulse{At: monday.Add(10 * time.Minute), Key: key, Count: 5, Source: "webhook"})
 	clk.Advance(30 * time.Minute)
 	l.Tick()
@@ -105,7 +100,7 @@ func TestImpulsesPruneAfterPassing(t *testing.T) {
 
 func TestForecastWindowAggregates(t *testing.T) {
 	clk := clock.NewVirtual(monday)
-	l := ledger.New(clk, recorder.Nop{})
+	l := ledger.New(clk)
 	if err := l.RegisterCron("0 9 * * 1", key, 10); err != nil {
 		t.Fatal(err)
 	}
@@ -119,28 +114,13 @@ func TestForecastWindowAggregates(t *testing.T) {
 	}
 }
 
-func TestArrivalsAreFlightRecorded(t *testing.T) {
-	clk := clock.NewVirtual(monday)
-	var sink recordSink
-	l := ledger.New(clk, &sink)
-	l.Observe(key, step())
-	if len(sink.kinds) != 1 || sink.kinds[0] != recorder.KindDemandArrival {
-		t.Fatalf("kinds = %v, want one demand.arrival (replay trace format)", sink.kinds)
-	}
-}
-
 func TestKeysDeterministicOrder(t *testing.T) {
 	clk := clock.NewVirtual(monday)
-	l := ledger.New(clk, recorder.Nop{})
-	s := step()
-	l.Observe(ledger.Key{Cell: "cell-b", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive, Lane: core.LaneOnDemand}, s)
-	l.Observe(key, s)
+	l := ledger.New(clk)
+	l.Observe(ledger.Key{Cell: "cell-b", Tier: core.Tier1x, Arch: core.ArchAMD64, Class: core.ClassInteractive, Lane: core.LaneOnDemand})
+	l.Observe(key)
 	keys := l.Keys()
 	if len(keys) != 2 || keys[0].Cell != "cell-a" {
 		t.Fatalf("keys = %v, want sorted deterministic order", keys)
 	}
 }
-
-type recordSink struct{ kinds []string }
-
-func (r *recordSink) Record(kind string, _ any) { r.kinds = append(r.kinds, kind) }

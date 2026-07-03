@@ -11,6 +11,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/buildflow-dev/buildflow/internal/config"
 	"github.com/buildflow-dev/buildflow/internal/controller"
 	"github.com/buildflow-dev/buildflow/internal/core"
 	"github.com/buildflow-dev/buildflow/internal/ledger"
@@ -21,8 +22,8 @@ import (
 type Wave struct {
 	// At is the wave start, offset from run start; Over spreads arrivals
 	// uniformly across the window.
-	At   time.Duration `json:"at"`
-	Over time.Duration `json:"over"`
+	At   config.Duration `json:"at"`
+	Over config.Duration `json:"over,omitempty"`
 	// Steps is the arrival count.
 	Steps int `json:"steps"`
 	// TierMix maps tier → weight (normalized internally). Empty = all 1x.
@@ -38,28 +39,29 @@ type Wave struct {
 	// affinity realism); default 20.
 	Repos int `json:"repos,omitempty"`
 	// DurationP50/DurationSigma parameterize true lognormal durations.
-	DurationP50   time.Duration `json:"duration_p50,omitempty"`
-	DurationSigma float64       `json:"duration_sigma,omitempty"`
+	DurationP50   config.Duration `json:"duration_p50,omitempty"`
+	DurationSigma float64         `json:"duration_sigma,omitempty"`
 	// Deadline, if set, gives scheduled steps a completion window At+Deadline
 	// from run start (deadline shifter input, feature 9).
-	Deadline time.Duration `json:"deadline,omitempty"`
+	Deadline config.Duration `json:"deadline,omitempty"`
 	// Repeat re-fires the wave every interval, Times times (0 = once).
-	Repeat time.Duration `json:"repeat,omitempty"`
-	Times  int           `json:"times,omitempty"`
+	Repeat config.Duration `json:"repeat,omitempty"`
+	Times  int             `json:"times,omitempty"`
 	// PassRate is the true pass probability (default 0.85).
 	PassRate float64 `json:"pass_rate,omitempty"`
 	// LookaheadLead, if positive, registers a demand-ledger impulse this
 	// far before each arrival (P8: webhooks and DAG lookahead precede
 	// pods by seconds to minutes).
-	LookaheadLead time.Duration `json:"lookahead_lead,omitempty"`
+	LookaheadLead config.Duration `json:"lookahead_lead,omitempty"`
 }
 
 // Workload drives a Brain with generated demand and owns each step's truth.
 type Workload struct {
-	eng   *engine.Engine
-	brain *controller.Brain
-	start time.Time
-	arch  core.Arch
+	eng    *engine.Engine
+	brain  *controller.Brain
+	submit func(core.Step) error
+	start  time.Time
+	arch   core.Arch
 
 	next  int
 	truth map[core.StepID]stepTruth
@@ -77,8 +79,14 @@ type stepTruth struct {
 // New returns a workload driving brain on eng. arch is the platform
 // architecture steps request.
 func New(eng *engine.Engine, brain *controller.Brain, arch core.Arch) *Workload {
-	return &Workload{eng: eng, brain: brain, start: eng.Now(), arch: arch, truth: make(map[core.StepID]stepTruth)}
+	return &Workload{eng: eng, brain: brain, submit: brain.Submit, start: eng.Now(), arch: arch, truth: make(map[core.StepID]stepTruth)}
 }
+
+// SubmitVia reroutes arrivals through fn — the runner uses this to model
+// the platform's durable ingest, which buffers submissions while the brain
+// is down and redelivers on restart (I5: the control plane's inputs
+// out-live the controller).
+func (w *Workload) SubmitVia(fn func(core.Step) error) { w.submit = fn }
 
 // DurOf implements SimCell's truth lookup.
 func (w *Workload) DurOf(s core.Step) time.Duration {
@@ -103,7 +111,7 @@ func (w *Workload) AddWave(v Wave) {
 	}
 	fires := 1 + v.Times
 	for f := range fires {
-		base := v.At + time.Duration(f)*v.Repeat
+		base := v.At.Std() + time.Duration(f)*v.Repeat.Std()
 		if v.Repeat == 0 && f > 0 {
 			break
 		}
@@ -127,7 +135,7 @@ func (w *Workload) scheduleOne(v Wave, base time.Duration) {
 	if tenant == "" {
 		tenant = "tenant-a"
 	}
-	p50 := v.DurationP50
+	p50 := v.DurationP50.Std()
 	if p50 <= 0 {
 		p50 = 8 * time.Minute
 	}
@@ -143,7 +151,7 @@ func (w *Workload) scheduleOne(v Wave, base time.Duration) {
 	for range v.Steps {
 		offset := base
 		if v.Over > 0 {
-			offset += time.Duration(rng.Float64() * float64(v.Over))
+			offset += time.Duration(rng.Float64() * float64(v.Over.Std()))
 		}
 		w.next++
 		id := core.StepID(fmt.Sprintf("step-%07d", w.next))
@@ -160,20 +168,20 @@ func (w *Workload) scheduleOne(v Wave, base time.Duration) {
 			Timeout: 2 * time.Hour,
 		}
 		if v.Deadline > 0 {
-			step.Deadline = w.start.Add(base + v.Deadline)
+			step.Deadline = w.start.Add(base + v.Deadline.Std())
 		}
 		w.truth[id] = stepTruth{dur: dur, pass: rng.Float64() < passRate}
 
 		at := w.start.Add(offset)
 		if v.LookaheadLead > 0 {
-			leadAt := at.Add(-v.LookaheadLead)
+			leadAt := at.Add(-v.LookaheadLead.Std())
 			if leadAt.After(w.eng.Now()) {
 				w.eng.Schedule(leadAt, "lookahead", func() { w.registerImpulse(at, tier, class) })
 			}
 		}
 		w.eng.Schedule(at, "arrival", func() {
 			step.EnqueuedAt = w.eng.Now()
-			if err := w.brain.Submit(step); err != nil {
+			if err := w.submit(step); err != nil {
 				w.Rejected++
 				return
 			}

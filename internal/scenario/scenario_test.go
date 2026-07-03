@@ -37,9 +37,9 @@ func smokeSpec() *scenario.Spec {
 	}
 	s.Workload.Waves = []simworkload.Wave{
 		{
-			At: 30 * time.Minute, Over: 15 * time.Minute, Steps: 200,
-			Class: core.ClassInteractive, DurationP50: 6 * time.Minute, DurationSigma: 0.5,
-			LookaheadLead: 2 * time.Minute,
+			At: config.Duration(30 * time.Minute), Over: config.Duration(15 * time.Minute), Steps: 200,
+			Class: core.ClassInteractive, DurationP50: config.Duration(6 * time.Minute), DurationSigma: 0.5,
+			LookaheadLead: config.Duration(2 * time.Minute),
 		},
 	}
 	s.Assert = scenario.Assertions{

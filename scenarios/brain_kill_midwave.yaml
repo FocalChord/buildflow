@@ -1,0 +1,36 @@
+# SIGKILL the brain mid-burst (N2, I5): running steps unharmed, cells hold
+# position, restart reconciles from recorder + world.
+name: brain_kill_midwave
+seed: 6
+duration: 3h
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "3m", posture: aggressive}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+  tenancy: {burst_credits: 2000, refill_per_minute: 400}
+brain_kill:
+  at: 1h6m
+  restart_after: 5m
+workload:
+  waves:
+    - at: 1h
+      over: 15m
+      steps: 600
+      class: interactive
+      contract_mix: {RESTARTABLE: 0.85, PROTECTED: 0.15}
+      duration_p50: "8m"
+      duration_sigma: 0.5
+assert:
+  min_started: 600
+  max_pending_at_end: 0
+  all_submitted: true
+  custom: [no_kills, no_ghost_asks]

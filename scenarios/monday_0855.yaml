@@ -1,0 +1,63 @@
+# The anchor scenario (design §1): weekend trough into the Monday-morning
+# cron wave at 08:58 and the human push wave at 09:02.
+name: monday_0855
+seed: 1
+duration: 13h
+config:
+  version: 1
+  cells: [{name: cell-a, weight: 1}]
+  classes:
+    interactive: {slo_p95_time_to_start: "2m", posture: aggressive}
+    scheduled:   {slo_p95_time_to_start: "10m", posture: balanced}
+  pools:
+    - tier: 1
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 8
+      fallback:
+        - {instance_type: m7g.2xlarge, zone: az-a}
+        - {instance_type: m7g.2xlarge, zone: az-b}
+    - tier: 4
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 4
+      fallback:
+        - {instance_type: m7g.4xlarge, zone: az-a}
+        - {instance_type: m7g.4xlarge, zone: az-b}
+    - tier: 8
+      arch: arm64
+      lane: ondemand
+      slots_per_host: 2
+      fallback:
+        - {instance_type: m7g.8xlarge, zone: az-a}
+        - {instance_type: m7g.8xlarge, zone: az-b}
+  tenancy: {burst_credits: 4000, refill_per_minute: 600}
+workload:
+  crons:
+    # The mega-tenant's nightly-deferred pipelines fire at 08:58 (§1).
+    - spec: "58 8 * * *"
+      steps: 250
+      deadline: "3h"
+      wave: {tier_mix: {"1": 1.0}, duration_p50: "10m", duration_sigma: 0.5, tenant: mega, repos: 40}
+  waves:
+    # 09:02: three time zones start pushing at once.
+    - at: 9h2m
+      over: 10m
+      steps: 1500
+      class: interactive
+      tier_mix: {"1": 0.78, "4": 0.15, "8": 0.07}
+      contract_mix: {RESTARTABLE: 0.92, PROTECTED: 0.08}
+      duration_p50: "7m"
+      duration_sigma: 0.6
+      lookahead_lead: "3m"
+      repos: 120
+      tenant: mixed
+assert:
+  p95_time_to_start:
+    interactive: "2m"
+    scheduled: "10m"
+  min_started: 1750
+  max_pending_at_end: 0
+  all_submitted: true
+  max_host_hours: 800  # calibrated: observed ~676 over 13h; envelope locks regression
+  custom: [no_ghost_asks]
