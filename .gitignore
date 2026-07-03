@@ -1,0 +1,17 @@
+# Binaries and build output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# E2E artifacts (reports are written here at runtime)
+/artifacts/
+
+# Editor/OS noise
+.DS_Store
+.idea/
+.vscode/
+
+# kwok clusters
+.kwok/
