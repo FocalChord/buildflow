@@ -478,7 +478,7 @@ func (b *Brain) applyTarget(ctx context.Context, pr *poolRuntime) {
 	lead := b.inv.LeadTime(pr.key)
 
 	var mean, variance float64
-	for class := range b.cfg.Classes {
+	for _, class := range b.classKeys() {
 		k := ledger.Key{Cell: pr.key.Cell, Tier: pr.key.Tier, Arch: pr.key.Arch, Class: class, Lane: pr.key.Lane}
 		m, s := b.ledger.ForecastWindow(k, now, maxDur(lead, ledger.SlotDuration))
 		mean += m
@@ -658,7 +658,7 @@ func (b *Brain) dispose(ctx context.Context, pr *poolRuntime) {
 	}
 	now := b.clk.Now()
 	var nextWave float64
-	for class := range b.cfg.Classes {
+	for _, class := range b.classKeys() {
 		k := ledger.Key{Cell: pr.key.Cell, Tier: pr.key.Tier, Arch: pr.key.Arch, Class: class, Lane: pr.key.Lane}
 		m, _ := b.ledger.ForecastWindow(k, now, holdHorizon)
 		nextWave += m
@@ -737,6 +737,18 @@ func (b *Brain) poolKeys() []core.PoolKey {
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool { return keys[i].String() < keys[j].String() })
+	return keys
+}
+
+// classKeys returns configured classes in deterministic order: float sums
+// over classes must not depend on map iteration (I6 — addition is not
+// associative, and recorded decision payloads carry these sums).
+func (b *Brain) classKeys() []core.QoSClass {
+	keys := make([]core.QoSClass, 0, len(b.cfg.Classes))
+	for class := range b.cfg.Classes {
+		keys = append(keys, class)
+	}
+	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
 	return keys
 }
 
