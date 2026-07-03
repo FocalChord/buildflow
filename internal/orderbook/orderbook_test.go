@@ -22,7 +22,7 @@ func newBook() (*orderbook.Book, *clock.Virtual) {
 	return orderbook.New(clk, recorder.Nop{}), clk
 }
 
-func mustPlace(t *testing.T, b *orderbook.Book, qty int, deadline time.Time) *orderbook.Order {
+func mustPlace(t *testing.T, b *orderbook.Book, qty int, deadline time.Time) orderbook.Order {
 	t.Helper()
 	o, err := b.Place(pk, qty, orderbook.Attempt{InstanceType: "m7g.xlarge", Zone: "az1", Lane: core.LaneOnDemand}, deadline)
 	if err != nil {
@@ -231,7 +231,7 @@ func TestICEWindupIncidentRegression(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		open = []orderbook.Order{*o}
+		open = []orderbook.Order{o}
 	}
 	for i := range open[0].Quantity {
 		if err := b.Fill(pk, open[0].ID, core.HostID(fmt.Sprintf("i-rec-%d", i))); err != nil {

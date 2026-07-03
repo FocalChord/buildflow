@@ -21,10 +21,12 @@ type StepMeta struct {
 }
 
 // deploySignals are name fragments that mark a step as side-effectful.
-// Matching is deliberately conservative: false PROTECTED costs money,
-// false RESTARTABLE costs an incident (§4.4).
+// The list errs toward over-matching: a false PROTECTED costs machine-
+// minutes, a false RESTARTABLE costs an incident (§4.4), so ambiguous
+// names get the expensive guarantee and users opt out via Override.
 var deploySignals = []string{
-	"deploy", "release", "publish", "promote", "provision", "rollout", "migrate",
+	"deploy", "release", "publish", "promote", "provision", "rollout",
+	"rollback", "migrate", "apply", "upgrade", "push", "ship", "upload",
 }
 
 // Infer derives a step's contract from its semantics. Deployment

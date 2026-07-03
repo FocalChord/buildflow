@@ -29,6 +29,8 @@ func FuzzGuard(f *testing.F) {
 			v.addHost(h)
 		}
 		budget := fakeBudget{}
+		initialBudget := map[core.StepID]int{}
+		preempted := map[core.StepID]int{}
 		clk := clock.NewVirtual(t0)
 		g := contracts.NewGuard(clk, v, budget, recorder.Nop{}, contracts.Capabilities{})
 
@@ -51,6 +53,7 @@ func FuzzGuard(f *testing.F) {
 					Contract: levels[int(arg)%len(levels)],
 				}
 				budget[s.ID] = int(arg) % 3
+				initialBudget[s.ID] = budget[s.ID]
 				v.place(host, s)
 			case 1: // remove first step from a host (it finished)
 				if ss := v.hosts[host]; len(ss) > 0 {
@@ -87,6 +90,9 @@ func FuzzGuard(f *testing.F) {
 						if n := len(v.StepsOn(h)); n != 0 {
 							t.Fatalf("I1/N2 violated: terminate receipt for %s carrying %d steps", h, n)
 						}
+						if err := contracts.Spend(r, contracts.TerminateHost, h); err != nil {
+							t.Fatalf("spend of fresh terminate receipt: %v", err)
+						}
 					}
 					if r.Covers(contracts.PreemptStep, h) {
 						for _, s := range v.StepsOn(h) {
@@ -94,6 +100,31 @@ func FuzzGuard(f *testing.F) {
 								t.Fatalf("I1/N2 violated: preempt receipt for PROTECTED step %s", s.ID)
 							}
 						}
+						// Execute the preemption: kill-and-requeue consumes
+						// one budget unit and removes the step from the host.
+						if err := contracts.Spend(r, contracts.PreemptStep, h); err != nil {
+							t.Fatalf("spend of fresh preempt receipt: %v", err)
+						}
+						id := r.Step()
+						preempted[id]++
+						if preempted[id] > initialBudget[id] {
+							t.Fatalf("feature-7 budget violated: step %s preempted %d times with budget %d",
+								id, preempted[id], initialBudget[id])
+						}
+						budget[id]--
+						ss := v.hosts[h]
+						for i, s := range ss {
+							if s.ID == id {
+								v.hosts[h] = append(ss[:i:i], ss[i+1:]...)
+								break
+							}
+						}
+					}
+				}
+				// A1: a spent receipt must be dead for every action/target.
+				for _, h := range hosts {
+					if r.Covers(contracts.TerminateHost, h) || r.Covers(contracts.PreemptStep, h) {
+						t.Fatalf("A1 violated: receipt still live after spend")
 					}
 				}
 			}
