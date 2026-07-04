@@ -5,6 +5,15 @@ All notable changes to Buildflow are documented here. The format follows
 follows [SemVer](https://semver.org) with the compatibility policy in
 [docs/compatibility.md](docs/compatibility.md).
 
+## [1.2.1] - 2026-07-04
+
+### Fixed
+- Bumped golang.org/x/net to v0.55.0 (transitive via client-go):
+  govulncheck-reported GO-2026-5026 and the HTTP/2 SETTINGS frame issue;
+  release artifacts from this version onward carry the patched module.
+- CI installs golangci-lint via `go install` (the raw install-script URL
+  broke on runners).
+
 ## [1.2.0] - 2026-07-04
 
 ### Added
