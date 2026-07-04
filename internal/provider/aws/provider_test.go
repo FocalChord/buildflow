@@ -11,14 +11,14 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/autoscaling"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/orderbook"
-	bfaws "github.com/buildflow-dev/buildflow/internal/provider/aws"
-	"github.com/buildflow-dev/buildflow/internal/provider/fakeaws"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/orderbook"
+	bfaws "github.com/FocalChord/buildflow/internal/provider/aws"
+	"github.com/FocalChord/buildflow/internal/provider/fakeaws"
+	"github.com/FocalChord/buildflow/internal/recorder"
 )
 
 // --- test scaffolding ---

@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/buildflow-dev/buildflow/internal/scenario"
+	"github.com/FocalChord/buildflow/internal/scenario"
 )
 
 // newSimCmd wires the Wind Tunnel CLI: the scenario regression suite of

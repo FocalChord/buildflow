@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/config"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/scenario"
-	"github.com/buildflow-dev/buildflow/internal/sim/simworkload"
+	"github.com/FocalChord/buildflow/internal/config"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/scenario"
+	"github.com/FocalChord/buildflow/internal/sim/simworkload"
 )
 
 // FuzzFaultStorm is the property-based fault storm of §4.8: randomized

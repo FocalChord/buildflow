@@ -20,7 +20,7 @@ Option 2. One binary, many subcommands.
 - Subcommands share config loading and observability setup without a shared
   daemon framework package.
 
-Module path: `github.com/buildflow-dev/buildflow` (neutral org-style path; the
+Module path: `github.com/FocalChord/buildflow` (neutral org-style path; the
 project is self-contained and does not require the path to resolve for builds).
 
 Layout: `cmd/buildflow` (single main), `internal/` for all packages (no public
@@ -30,5 +30,5 @@ Go API; recorded in the compatibility policy), `scenarios/` for scenario data,
 
 ## Consequences
 - Adding a public Go API later is a deliberate v2 decision (move packages to `pkg/`).
-- `go install github.com/buildflow-dev/buildflow/cmd/buildflow` is the install path
+- `go install github.com/FocalChord/buildflow/cmd/buildflow` is the install path
   once the repo is published under that org.

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/buildflow-dev/buildflow/internal/scenario"
+	"github.com/FocalChord/buildflow/internal/scenario"
 )
 
 // TestScenarioSuite runs every named world in /scenarios with the full

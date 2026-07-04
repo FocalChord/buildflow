@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/oracle"
-	"github.com/buildflow-dev/buildflow/internal/placer"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/oracle"
+	"github.com/FocalChord/buildflow/internal/placer"
 )
 
 var (

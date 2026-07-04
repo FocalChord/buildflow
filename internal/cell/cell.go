@@ -14,8 +14,8 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/cache"
 
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // defaultNamespace is used when Config.Namespace is empty.

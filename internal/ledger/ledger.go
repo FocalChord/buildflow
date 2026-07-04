@@ -15,8 +15,8 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // Key identifies one demand stream. Demand is measured at the step level

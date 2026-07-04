@@ -15,9 +15,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/oracle"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/oracle"
 )
 
 // ErrLaneViolation is returned when an effectively-PROTECTED step is offered

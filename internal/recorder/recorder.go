@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/clock"
 )
 
 // SchemaVersion identifies the on-disk record schema. It changes only with a

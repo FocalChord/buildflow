@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/inventory"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/inventory"
 )
 
 var (

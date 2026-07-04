@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/recorder"
 )
 
 // NodeChurn compares drain churn on one node: how often each actor changed
-// its mind. The f7qt episode that motivates this — one node tainted and
-// untainted 14 times each in 9.5 hours — is exactly what the hysteresis
-// design (N3) exists to prevent.
+// its mind. The class of production episode that motivates this — one
+// node tainted and untainted over a dozen times in a single shift — is
+// exactly what the hysteresis design (N3) exists to prevent.
 type NodeChurn struct {
 	Node              string `json:"node"`
 	IncumbentTaints   int    `json:"incumbent_taints"`

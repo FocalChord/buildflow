@@ -3,10 +3,10 @@ package shadow
 import (
 	"context"
 
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/orderbook"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/orderbook"
 )
 
 // Cloud implements controller.CloudPort by recording intents and doing

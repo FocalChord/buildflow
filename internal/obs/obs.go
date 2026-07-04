@@ -16,7 +16,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/buildflow-dev/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/controller"
 )
 
 // NewLogger builds the process logger: JSON to stderr, level from

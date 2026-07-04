@@ -7,10 +7,10 @@ import (
 
 	"pgregory.net/rapid"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/orderbook"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/orderbook"
+	"github.com/FocalChord/buildflow/internal/recorder"
 )
 
 // TestOrderBookProperties drives random operation sequences against the book

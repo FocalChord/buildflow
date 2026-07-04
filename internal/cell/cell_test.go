@@ -13,12 +13,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/buildflow-dev/buildflow/internal/cell"
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/cell"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/recorder"
 )
 
 const testNamespace = "buildflow"

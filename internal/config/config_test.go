@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/config"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/config"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 const valid = `

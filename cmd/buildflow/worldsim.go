@@ -25,9 +25,9 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
-	"github.com/buildflow-dev/buildflow/internal/cell"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/obs"
+	"github.com/FocalChord/buildflow/internal/cell"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/obs"
 )
 
 // TraceEntry is one line of the E2E demand trace: an arrival plus the truth

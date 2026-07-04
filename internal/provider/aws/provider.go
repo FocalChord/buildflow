@@ -31,8 +31,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/autoscaling"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // Config configures a Provider for a single AWS region.

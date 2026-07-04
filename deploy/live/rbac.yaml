@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: buildflow-brain
+  namespace: buildflow
+  # AWS identity on EKS goes here (IRSA); scope the role to the EC2/ASG
+  # calls in docs/runbook.md, ideally condition-keyed to the
+  # buildflow:managed=true tag so it structurally cannot touch other fleets.
+  # annotations:
+  #   eks.amazonaws.com/role-arn: arn:aws:iam::<account>:role/buildflow-brain
+---
+# Exactly the verbs the cell adapter uses, nothing more: nodes are watched
+# and tainted (buildflow.dev/draining); pods are created pinned to nodes
+# (Buildflow IS the scheduler for its pools, F4) and deleted only through
+# the guard-receipt preempt path (N2).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: buildflow-brain-nodes
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: buildflow-brain-nodes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: buildflow-brain-nodes
+subjects:
+  - kind: ServiceAccount
+    name: buildflow-brain
+    namespace: buildflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: buildflow-brain-pods
+  namespace: buildflow # the namespace Buildflow-managed step pods run in
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: buildflow-brain-pods
+  namespace: buildflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: buildflow-brain-pods
+subjects:
+  - kind: ServiceAccount
+    name: buildflow-brain
+    namespace: buildflow

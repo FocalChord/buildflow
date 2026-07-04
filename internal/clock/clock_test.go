@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/clock"
 )
 
 func TestVirtualAdvanceAndSet(t *testing.T) {

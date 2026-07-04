@@ -10,7 +10,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // Estimate is a duration prediction. P50 drives cohort packing; P90 drives

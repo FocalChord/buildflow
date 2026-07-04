@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/config"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/sim/simworkload"
+	"github.com/FocalChord/buildflow/internal/config"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/sim/simworkload"
 )
 
 // Anchor is the fixed virtual start of every scenario: Monday 2026-03-02

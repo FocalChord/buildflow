@@ -9,7 +9,7 @@ builds:
     env:
       - CGO_ENABLED=0
     ldflags:
-      - -s -w -X github.com/buildflow-dev/buildflow/internal/version.Version={{.Version}}
+      - -s -w -X github.com/FocalChord/buildflow/internal/version.Version={{.Version}}
     goos: [linux, darwin]
     goarch: [amd64, arm64]
     # Reproducible builds: strip local paths and pin the modification time.
@@ -39,4 +39,4 @@ changelog:
       - "^chore:"
 
 release:
-  draft: true
+  draft: false

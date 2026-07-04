@@ -8,8 +8,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/autoscaling"
 	asgtypes "github.com/aws/aws-sdk-go-v2/service/autoscaling/types"
 
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // EnsureScaleInProtection is the ASG reconciliation surface E2E-C requires

@@ -19,15 +19,15 @@ import (
 	"github.com/spf13/cobra"
 	"k8s.io/client-go/tools/clientcmd"
 
-	"github.com/buildflow-dev/buildflow/internal/cell"
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/config"
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/obs"
-	"github.com/buildflow-dev/buildflow/internal/provider/aws"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/cell"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/config"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/obs"
+	"github.com/FocalChord/buildflow/internal/provider/aws"
+	"github.com/FocalChord/buildflow/internal/recorder"
 )
 
 // brainReport is the shutdown report artifact (goal E2E-B): the run
@@ -106,10 +106,9 @@ func newBrainCmd() *cobra.Command {
 
 			// Cells: in-process adapters over each cell's kube API (DR-0003).
 			for _, spec := range cellSpecs {
-				name, kubeconfig, ok := strings.Cut(spec, "=")
-				if !ok {
-					return fmt.Errorf("brain: --cell wants name=kubeconfig, got %q", spec)
-				}
+				// "name=/path/kubeconfig" for out-of-cluster; bare "name"
+				// (or "name=") uses the in-cluster ServiceAccount.
+				name, kubeconfig, _ := strings.Cut(spec, "=")
 				rc, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
 				if err != nil {
 					return fmt.Errorf("brain: kubeconfig for cell %s: %w", name, err)

@@ -16,13 +16,13 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/config"
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/obs"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
-	"github.com/buildflow-dev/buildflow/internal/shadow"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/config"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/obs"
+	"github.com/FocalChord/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/shadow"
 )
 
 // newShadowCmd is shadow mode (N5): the promotion-ladder rung between the
@@ -174,7 +174,7 @@ func newShadowRunCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&configPath, "config", "buildflow.yaml", "operator config with a shadow: section")
-	cmd.Flags().StringVar(&kubeconfig, "kubeconfig", "", "cluster to shadow")
+	cmd.Flags().StringVar(&kubeconfig, "kubeconfig", "", "cluster to shadow (empty = in-cluster ServiceAccount)")
 	cmd.Flags().StringVar(&recorderPath, "recorder", "shadow-flight.jsonl", "flight recorder path")
 	cmd.Flags().StringVar(&opsAddr, "ops", "127.0.0.1:9092", "metrics/health listen address")
 	cmd.Flags().DurationVar(&tick, "tick", 15*time.Second, "control loop interval")

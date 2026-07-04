@@ -3,7 +3,7 @@ package contracts
 import (
 	"strings"
 
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // StepMeta is what the platform knows about a step before it runs — the

@@ -10,9 +10,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
-	"github.com/buildflow-dev/buildflow/internal/sim/simcell"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/sim/simcell"
 )
 
 var customChecks = map[string]func(*Spec, *Result) error{

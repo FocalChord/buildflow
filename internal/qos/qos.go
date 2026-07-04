@@ -10,8 +10,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // Meter is a per-tenant token-bucket admission gate; it implements the

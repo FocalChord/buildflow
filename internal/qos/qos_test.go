@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/qos"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/qos"
 )
 
 var t0 = time.Date(2026, 3, 2, 8, 55, 0, 0, time.UTC)

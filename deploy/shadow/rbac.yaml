@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: buildflow-shadow
+  namespace: buildflow
+---
+# Shadow mode's second wall: the code only ever list/watches, and this
+# role makes the API server enforce the same thing. There is no write verb
+# here and there must never be one.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: buildflow-shadow-readonly
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: buildflow-shadow-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: buildflow-shadow-readonly
+subjects:
+  - kind: ServiceAccount
+    name: buildflow-shadow
+    namespace: buildflow

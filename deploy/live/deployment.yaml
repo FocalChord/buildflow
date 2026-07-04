@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buildflow-brain
+  namespace: buildflow
+  labels: {app: buildflow-brain}
+spec:
+  replicas: 1 # N2 static stability: a dead brain freezes the fleet and
+  #             harms nothing; fast reschedule beats leader election.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: buildflow-brain}
+  template:
+    metadata:
+      labels: {app: buildflow-brain}
+    spec:
+      serviceAccountName: buildflow-brain
+      # Run on infra capacity, never on the node group being scaled:
+      # nodeSelector: {nodegroup: system}
+      terminationGracePeriodSeconds: 30 # graceful freeze: flush + report
+      containers:
+        - name: brain
+          image: ghcr.io/focalchord/buildflow:1.2.0
+          args:
+            - brain
+            - --config=/etc/buildflow/buildflow.yaml
+            - --cell=cell-a # bare name = in-cluster ServiceAccount
+            - --cloud=aws
+            - --aws-region=us-east-1
+            - --recorder=/var/lib/buildflow/flight.jsonl
+            - --report=/var/lib/buildflow/report.json
+            - --ingest=0.0.0.0:7070
+            - --ops=0.0.0.0:9090
+            - --tick=2s
+          ports:
+            - {name: ingest, containerPort: 7070}
+            - {name: ops, containerPort: 9090}
+          livenessProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /readyz, port: ops}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 8Gi}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - {name: flight, mountPath: /var/lib/buildflow}
+            - {name: config, mountPath: /etc/buildflow, readOnly: true}
+      volumes:
+        - name: flight
+          persistentVolumeClaim: {claimName: buildflow-flight}
+        - name: config
+          configMap: {name: buildflow-config}

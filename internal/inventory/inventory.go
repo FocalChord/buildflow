@@ -9,8 +9,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // Tuning is the derived (never hand-tuned, N8) control surface for a pool.

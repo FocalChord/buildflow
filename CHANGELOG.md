@@ -5,6 +5,22 @@ All notable changes to Buildflow are documented here. The format follows
 follows [SemVer](https://semver.org) with the compatibility policy in
 [docs/compatibility.md](docs/compatibility.md).
 
+## [1.2.0] - 2026-07-04
+
+### Added
+- Published to GitHub with free CI and distribution: multi-arch container
+  images (linux/amd64, linux/arm64) on ghcr.io built by the release
+  workflow, GitHub Releases with binaries and checksums via goreleaser.
+- `deploy/`: Kustomize manifests for both deployment modes — `shadow/`
+  (read-only RBAC, no cloud credentials, PVC-backed flight recorder) and
+  `live/` (least-privilege write RBAC, ingest Service, IRSA seam).
+- In-cluster Kubernetes auth: empty `--kubeconfig` (shadow) and bare
+  `--cell <name>` (brain) use the pod ServiceAccount.
+
+### Changed
+- Module path is now `github.com/FocalChord/buildflow` (the published
+  location); generic examples replaced environment-specific ones.
+
 ## [1.1.0] - 2026-07-04
 
 ### Added
@@ -12,7 +28,7 @@ follows [SemVer](https://semver.org) with the compatibility policy in
   the promotion-ladder rung between the Wind Tunnel and a canary cell
   (design N5): the full brain runs against a live cluster — real node and
   pod informers over an incumbent autoscaler's fleet (e.g. Escalator's
-  `customer=<group>` node groups), real demand from workload pods — and
+  label-selected node groups), real demand from workload pods — and
   records every decision as a `shadow.intent` flight record instead of
   acting. The incumbent's own behavior (drain taints, untaints, node
   lifecycle) is recorded as `shadow.observed` events, so one ledger holds

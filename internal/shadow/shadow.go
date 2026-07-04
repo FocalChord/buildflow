@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/recorder"
 )
 
 // dedupInterval bounds ledger growth: an identical intent (same action,

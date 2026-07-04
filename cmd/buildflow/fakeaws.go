@@ -11,8 +11,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/buildflow-dev/buildflow/internal/obs"
-	"github.com/buildflow-dev/buildflow/internal/provider/fakeaws"
+	"github.com/FocalChord/buildflow/internal/obs"
+	"github.com/FocalChord/buildflow/internal/provider/fakeaws"
 )
 
 // newFakeAWSCmd serves the fake EC2/ASG API as its own process — the

@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: buildflow-config
+  namespace: buildflow
+data:
+  buildflow.yaml: |
+    version: 1
+    cells: [{name: cell-a, weight: 1}]
+    classes:
+      interactive: {slo_p95_time_to_start: "60s", posture: balanced}
+      scheduled:   {slo_p95_time_to_start: "10m", posture: frugal}
+    pools:
+      # Describe what Buildflow WOULD run for this fleet. slots_per_host
+      # should match how many steps the incumbent packs per node, or
+      # placement comparisons skew.
+      - tier: 4
+        arch: amd64
+        lane: ondemand
+        slots_per_host: 8
+        fallback:
+          - {instance_type: m6id.8xlarge, zone: us-east-1a}
+          - {instance_type: m6id.8xlarge, zone: us-east-1b}
+    tenancy: {burst_credits: 2000, refill_per_minute: 400}
+    shadow:
+      # The namespaces your CI step pods run in.
+      namespaces: ["ci-pipelines"]
+      # Pod label carrying the human step name (feeds PROTECTED inference).
+      step_name_label: "ci.example.com/step-name"
+      # The incumbent autoscaler's drain taint, observed for comparison.
+      incumbent_taint_key: "atlassian.com/escalator"
+      tier_memory_base: "4Gi"
+      node_groups:
+        # Map the incumbent's node sets into the pools above.
+        - selector: "nodegroup=builders"
+          tier: 4
+          arch: amd64
+          lane: ondemand
+          asg: "prod-builders-asg" # informational, shows up in reports

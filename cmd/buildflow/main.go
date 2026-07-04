@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/buildflow-dev/buildflow/internal/version"
+	"github.com/FocalChord/buildflow/internal/version"
 )
 
 func main() {

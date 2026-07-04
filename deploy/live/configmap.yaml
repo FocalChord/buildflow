@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: buildflow-config
+  namespace: buildflow
+data:
+  buildflow.yaml: |
+    version: 1
+    cells: [{name: cell-a, weight: 1}]
+    classes:
+      interactive: {slo_p95_time_to_start: "30s", posture: aggressive}
+      scheduled:   {slo_p95_time_to_start: "5m",  posture: balanced}
+    pools:
+      - tier: 1
+        arch: arm64
+        lane: ondemand
+        slots_per_host: 8
+        max_host_age: "72h"
+        fallback:
+          - {instance_type: m7g.2xlarge, zone: us-east-1a}
+          - {instance_type: m7g.2xlarge, zone: us-east-1b}
+          - {instance_type: m6g.2xlarge, zone: us-east-1a}
+    tenancy: {burst_credits: 2000, refill_per_minute: 400}

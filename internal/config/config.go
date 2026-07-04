@@ -18,8 +18,8 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/inventory"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/inventory"
 )
 
 // Posture is the budget knob: how much idle capacity the operator will pay
@@ -259,11 +259,11 @@ func (c *Config) Validate() error {
 			bad("shadow.namespaces: at least one namespace to watch is required")
 		}
 		if len(sh.NodeGroups) == 0 {
-			bad("shadow.node_groups: at least one node group mapping is required (e.g. selector customer=kata)")
+			bad("shadow.node_groups: at least one node group mapping is required (e.g. selector nodegroup=builders)")
 		}
 		for i, g := range sh.NodeGroups {
 			if g.Selector == "" {
-				bad("shadow.node_groups[%d].selector: empty (e.g. \"customer=kata\")", i)
+				bad("shadow.node_groups[%d].selector: empty (e.g. \"nodegroup=builders\")", i)
 			}
 			id := fmt.Sprintf("%s/%s/%s", g.Tier, g.Arch, g.Lane)
 			if !seenPool[id] {

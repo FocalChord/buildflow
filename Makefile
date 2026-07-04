@@ -5,7 +5,7 @@ GO        ?= go
 BIN_DIR   := bin
 ARTIFACTS := artifacts
 VERSION   := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS   := -X github.com/buildflow-dev/buildflow/internal/version.Version=$(VERSION)
+LDFLAGS   := -X github.com/FocalChord/buildflow/internal/version.Version=$(VERSION)
 
 .PHONY: all build fmt lint vet test fuzz scenarios determinism contract-aws \
         test-kwok e2e verify demo release-snapshot clean check tools

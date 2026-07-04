@@ -15,24 +15,24 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/buildflow-dev/buildflow/internal/clock"
-	"github.com/buildflow-dev/buildflow/internal/config"
-	"github.com/buildflow-dev/buildflow/internal/controller"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/recorder"
-	"github.com/buildflow-dev/buildflow/internal/shadow"
+	"github.com/FocalChord/buildflow/internal/clock"
+	"github.com/FocalChord/buildflow/internal/config"
+	"github.com/FocalChord/buildflow/internal/controller"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/recorder"
+	"github.com/FocalChord/buildflow/internal/shadow"
 )
 
 const (
-	ns        = "00000000-0000-1000-8000-000000000000"
+	ns        = "ci-pipelines"
 	taintKey  = "atlassian.com/escalator"
-	nodeGroup = "customer=kata"
+	nodeGroup = "nodegroup=builders"
 )
 
 func shadowConfig() *config.Config {
 	return &config.Config{
 		Version: 1,
-		Cells:   []config.CellSpec{{Name: "f7qt", Weight: 1}},
+		Cells:   []config.CellSpec{{Name: "cell-a", Weight: 1}},
 		Classes: map[core.QoSClass]config.ClassPolicy{
 			core.ClassInteractive: {SLOP95TimeToStart: config.Duration(2 * time.Minute), Posture: config.PostureBalanced},
 		},
@@ -46,15 +46,15 @@ func shadowConfig() *config.Config {
 			StepNameLabel: "pipelines/stepName",
 			NodeGroups: []config.ShadowNodeGroup{{
 				Selector: nodeGroup, Tier: core.Tier4x, Arch: core.ArchAMD64,
-				Lane: core.LaneOnDemand, ASG: "f7qt-kata-cicd-awsmp",
+				Lane: core.LaneOnDemand, ASG: "builders-asg",
 			}},
 		},
 	}
 }
 
-func kataNode(name string) *corev1.Node {
+func builderNode(name string) *corev1.Node {
 	return &corev1.Node{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{"customer": "kata"}},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{"nodegroup": "builders"}},
 		Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{
 			{Type: corev1.NodeReady, Status: corev1.ConditionTrue},
 		}},
@@ -107,9 +107,9 @@ func newHarness(t *testing.T) *harness {
 	cfg := shadowConfig()
 	quiet := slog.New(slog.DiscardHandler)
 	h.brain = controller.New(h.clk, h.rec, cfg, h.cloud, controller.Options{Logger: quiet})
-	h.pool = core.PoolKey{Cell: "f7qt", Tier: core.Tier4x, Arch: core.ArchAMD64, Lane: core.LaneOnDemand}
+	h.pool = core.PoolKey{Cell: "cell-a", Tier: core.Tier4x, Arch: core.ArchAMD64, Lane: core.LaneOnDemand}
 
-	cell, err := shadow.NewCell(h.kube, "f7qt", *cfg.Shadow,
+	cell, err := shadow.NewCell(h.kube, "cell-a", *cfg.Shadow,
 		map[core.PoolKey]int{h.pool: 4}, h.rec, intents, quiet)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func newHarness(t *testing.T) *harness {
 			t.Errorf("submit: %v", err)
 		}
 	}
-	h.brain.RegisterCell("f7qt", cell)
+	h.brain.RegisterCell("cell-a", cell)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
 	t.Cleanup(cell.Close)
@@ -160,10 +160,10 @@ func (h *harness) ledger() string {
 // sees nothing but reads.
 func TestShadowEndToEnd(t *testing.T) {
 	h := newHarness(t)
-	nodes := []string{"ip-10-28-237-190", "ip-10-28-237-191", "ip-10-28-237-192"}
+	nodes := []string{"node-a", "node-b", "node-c"}
 	for _, n := range nodes {
 		h.testMutations++
-		if _, err := h.kube.CoreV1().Nodes().Create(h.ctx, kataNode(n), metav1.CreateOptions{}); err != nil {
+		if _, err := h.kube.CoreV1().Nodes().Create(h.ctx, builderNode(n), metav1.CreateOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	}

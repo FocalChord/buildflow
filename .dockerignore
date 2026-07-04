@@ -1,0 +1,6 @@
+bin/
+dist/
+artifacts/
+.git/
+.claude/
+*.jsonl

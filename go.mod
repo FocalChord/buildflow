@@ -1,4 +1,4 @@
-module github.com/buildflow-dev/buildflow
+module github.com/FocalChord/buildflow
 
 go 1.26.4
 

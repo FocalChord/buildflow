@@ -3,7 +3,7 @@ package cell
 import (
 	"fmt"
 
-	"github.com/buildflow-dev/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/core"
 )
 
 // Node and pod labels/annotations this package reads and writes. Every

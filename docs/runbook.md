@@ -147,16 +147,16 @@ is only used for list/watch, and every provider call is a recorded intent.
 # shadow section added to a normal config; pools describe what Buildflow
 # WOULD run, node_groups map the incumbent's fleet into those pools.
 shadow:
-  namespaces: ["00000000-0000-1000-8000-000000000000"]  # where step pods live
-  step_name_label: "pipeline.atlassian.com/stepName"     # feeds contract inference
+  namespaces: ["ci-pipelines"]                # where the step pods live
+  step_name_label: "ci.example.com/step-name"           # feeds contract inference
   incumbent_taint_key: "atlassian.com/escalator"         # observed for comparison
   tier_memory_base: "4Gi"                                # 1x = ≤4Gi, 2x ≤8Gi, ...
   node_groups:
-    - selector: "customer=kata"
+    - selector: "nodegroup=builders"
       tier: 4
       arch: amd64
       lane: ondemand
-      asg: "f7qt-kata-cicd-awsmp"   # informational, shows up in reports
+      asg: "prod-builders-asg"      # informational, shows up in reports
 ```
 
 ```sh

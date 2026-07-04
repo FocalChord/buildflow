@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buildflow-shadow
+  namespace: buildflow
+  labels: {app: buildflow-shadow}
+spec:
+  replicas: 1
+  strategy: {type: Recreate} # never two brains against one ledger
+  selector:
+    matchLabels: {app: buildflow-shadow}
+  template:
+    metadata:
+      labels: {app: buildflow-shadow}
+    spec:
+      serviceAccountName: buildflow-shadow
+      # Run on infra capacity, never on the fleet being observed:
+      # nodeSelector: {nodegroup: system}
+      containers:
+        - name: brain
+          image: ghcr.io/focalchord/buildflow:1.2.0
+          args:
+            - shadow
+            - run
+            - --config=/etc/buildflow/buildflow.yaml
+            - --recorder=/var/lib/buildflow/shadow-flight.jsonl
+            - --ops=0.0.0.0:9092
+            - --tick=15s
+            # --kubeconfig omitted: uses the in-cluster ServiceAccount.
+          ports:
+            - {name: ops, containerPort: 9092}
+          livenessProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /readyz, port: ops}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 4Gi} # informer caches scale with pod/node count
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - {name: flight, mountPath: /var/lib/buildflow}
+            - {name: config, mountPath: /etc/buildflow, readOnly: true}
+      volumes:
+        - name: flight
+          persistentVolumeClaim: {claimName: buildflow-flight}
+        - name: config
+          configMap: {name: buildflow-config}

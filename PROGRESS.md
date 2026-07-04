@@ -117,10 +117,10 @@ report artifact. Output tail:
 
 ```
 all 13 scenario(s) green; determinism double-run: true
-ok   github.com/buildflow-dev/buildflow/internal/provider/aws       1.417s
-ok   github.com/buildflow-dev/buildflow/internal/provider/fakeaws   1.639s
-ok   github.com/buildflow-dev/buildflow/test/kwok                   8.011s
-ok   github.com/buildflow-dev/buildflow/test/e2e                   63.703s
+ok   github.com/FocalChord/buildflow/internal/provider/aws       1.417s
+ok   github.com/FocalChord/buildflow/internal/provider/fakeaws   1.639s
+ok   github.com/FocalChord/buildflow/test/kwok                   8.011s
+ok   github.com/FocalChord/buildflow/test/e2e                   63.703s
 VERIFY: all gates green
 verify exit: 0
 ```

@@ -1,0 +1,12 @@
+# The ingest API: your CI control plane POSTs step arrivals here
+# (POST /v1/steps, acknowledged only after the durable arrival record).
+apiVersion: v1
+kind: Service
+metadata:
+  name: buildflow-ingest
+  namespace: buildflow
+spec:
+  selector: {app: buildflow-brain}
+  ports:
+    - {name: ingest, port: 7070, targetPort: ingest}
+    - {name: ops, port: 9090, targetPort: ops}

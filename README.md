@@ -1,5 +1,9 @@
 # Buildflow
 
+[![ci](https://github.com/FocalChord/buildflow/actions/workflows/ci.yml/badge.svg)](https://github.com/FocalChord/buildflow/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/FocalChord/buildflow)](https://github.com/FocalChord/buildflow/releases)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **A CI/CD-first autoscaler.** Buildflow scales build fleets from inside
 the CI control plane — where cron calendars, pipeline DAGs, and webhooks
 make the future visible — instead of reacting to cluster state after pods
@@ -26,7 +30,7 @@ byte-identical decision ledgers (N9, I6).
 Requires the Go toolchain version pinned in [go.mod](go.mod) and `make`.
 
 ```sh
-git clone https://github.com/buildflow-dev/buildflow.git
+git clone https://github.com/FocalChord/buildflow.git
 cd buildflow
 make demo
 ```
@@ -63,6 +67,31 @@ make verify                                     # the full release gate (see bel
 | AWS provider + fake AWS server | `internal/provider` | feature 3, N4 |
 | Kubernetes cell adapter (client-go) | `internal/cell` | §4.6, F8 |
 | Two-knob config (SLO + posture) | `internal/config` | §4.7, N8 |
+
+## Container image
+
+Multi-arch images (linux/amd64, linux/arm64) are published to GitHub
+Container Registry on every release:
+
+```sh
+docker pull ghcr.io/focalchord/buildflow:latest
+docker run --rm ghcr.io/focalchord/buildflow:latest sim run --all --scenarios /scenarios
+```
+
+## Deploying to Kubernetes
+
+Ready-to-adapt Kustomize manifests live in [deploy/](deploy/):
+
+```sh
+kubectl apply -k deploy/shadow   # observe-only: full brain, zero actions (N5)
+kubectl apply -k deploy/live     # the acting control plane for a Buildflow-owned pool
+```
+
+Shadow mode is the intended first step when an incumbent autoscaler owns
+the fleet: list/watch-only RBAC, no cloud credentials, every would-be
+action recorded to the flight ledger, and `buildflow shadow analyze`
+compares Buildflow's decisions with what the incumbent actually did. See
+[deploy/README.md](deploy/README.md) and the runbook's Shadow section.
 
 ## Running it for real
 

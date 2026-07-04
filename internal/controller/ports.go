@@ -7,9 +7,9 @@ package controller
 import (
 	"context"
 
-	"github.com/buildflow-dev/buildflow/internal/contracts"
-	"github.com/buildflow-dev/buildflow/internal/core"
-	"github.com/buildflow-dev/buildflow/internal/orderbook"
+	"github.com/FocalChord/buildflow/internal/contracts"
+	"github.com/FocalChord/buildflow/internal/core"
+	"github.com/FocalChord/buildflow/internal/orderbook"
 )
 
 // CloudEventKind labels Tier-1 capacity-plane events.
