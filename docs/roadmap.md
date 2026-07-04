@@ -55,5 +55,3 @@ the cell process, enabling brain-per-region topologies.
   feature 12's second half).
 - Merge-queue speculation ingestion (the ledger accepts impulses today;
   a first-class merge-queue adapter is not written).
-- Shadow-mode runner against live traffic (the flight recorder and replay
-  format exist; the traffic tee does not).

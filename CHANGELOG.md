@@ -5,6 +5,24 @@ All notable changes to Buildflow are documented here. The format follows
 follows [SemVer](https://semver.org) with the compatibility policy in
 [docs/compatibility.md](docs/compatibility.md).
 
+## [1.1.0] - 2026-07-04
+
+### Added
+- **Shadow mode** (`buildflow shadow run` / `buildflow shadow analyze`),
+  the promotion-ladder rung between the Wind Tunnel and a canary cell
+  (design N5): the full brain runs against a live cluster — real node and
+  pod informers over an incumbent autoscaler's fleet (e.g. Escalator's
+  `customer=<group>` node groups), real demand from workload pods — and
+  records every decision as a `shadow.intent` flight record instead of
+  acting. The incumbent's own behavior (drain taints, untaints, node
+  lifecycle) is recorded as `shadow.observed` events, so one ledger holds
+  both actors; the analyzer compares them: per-node taint/untaint churn,
+  would-be orders/drains vs actual scaling, real vs shadow time-to-start,
+  and Buildflow's target-vs-actual capacity posture. The Kubernetes client
+  is used exclusively for list/watch — a test asserts zero mutating verbs
+  across the full control loop, including the N2-guarded terminate path.
+- `Virtual` clock is now safe for concurrent readers.
+
 ## [1.0.0] - 2026-07-04
 
 First production release: the complete CI/CD-first autoscaler specified in

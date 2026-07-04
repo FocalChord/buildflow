@@ -4,7 +4,10 @@
 // clock advanced by the discrete-event engine.
 package clock
 
-import "time"
+import (
+	"sync"
+	"time"
+)
 
 // Clock is the read side of time. Implementations must be safe for concurrent use.
 type Clock interface {
@@ -19,9 +22,12 @@ type System struct{}
 func (System) Now() time.Time { return time.Now() }
 
 // Virtual is a manually advanced clock for deterministic simulation (N9).
-// It is not safe for concurrent use: the discrete-event engine is
-// single-threaded by design, which is what makes runs reproducible.
+// The discrete-event engine advances it single-threaded — that is what
+// makes runs reproducible — but reads are mutex-guarded so components that
+// legitimately run goroutines against a virtual clock (shadow-mode tests,
+// concurrent recorders) stay race-free.
 type Virtual struct {
+	mu  sync.Mutex
 	now time.Time
 }
 
@@ -29,7 +35,11 @@ type Virtual struct {
 func NewVirtual(start time.Time) *Virtual { return &Virtual{now: start} }
 
 // Now implements Clock.
-func (v *Virtual) Now() time.Time { return v.now }
+func (v *Virtual) Now() time.Time {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.now
+}
 
 // Advance moves the clock forward by d. It panics if d is negative: virtual
 // time, like real time, never runs backwards, and a negative advance is
@@ -38,11 +48,15 @@ func (v *Virtual) Advance(d time.Duration) {
 	if d < 0 {
 		panic("clock: negative advance")
 	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	v.now = v.now.Add(d)
 }
 
 // Set jumps the clock to t. It panics if t precedes the current instant.
 func (v *Virtual) Set(t time.Time) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	if t.Before(v.now) {
 		panic("clock: time moved backwards")
 	}

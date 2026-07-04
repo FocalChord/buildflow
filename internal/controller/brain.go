@@ -445,6 +445,14 @@ func (b *Brain) drainCellEvents(ctx context.Context) error {
 			case CellStepFinished:
 				step, startedAt, ok := b.placer.StepFinished(ev.Host, ev.Step)
 				if !ok {
+					// The world finished a step this brain never started —
+					// shadow mode, or a completion racing recovery. Withdraw
+					// it from the queue so it stops counting as demand.
+					if b.placer.Withdraw(ev.Pool, ev.Step) {
+						b.rec.Record(recorder.KindStepState, stepStatePayload{Step: ev.Step, State: "finished", Pool: ev.Pool, Note: "completed externally before placement"})
+						delete(b.steps, ev.Step)
+						delete(b.requeues, ev.Step)
+					}
 					continue
 				}
 				b.oracle.Observe(step.OracleKey(), b.clk.Now().Sub(startedAt), ev.Passed)

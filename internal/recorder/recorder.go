@@ -45,6 +45,8 @@ const (
 	KindSLOSample       = "slo.sample"       // time-to-start observation
 	KindInvariantBreach = "invariant.breach" // written by checkers, never in healthy runs
 	KindRunMeta         = "run.meta"         // seed, config hash, versions
+	KindShadowIntent    = "shadow.intent"    // action shadow mode would have taken (N5)
+	KindShadowObserved  = "shadow.observed"  // what the incumbent/world actually did
 )
 
 // Record is one line of the flight ledger.

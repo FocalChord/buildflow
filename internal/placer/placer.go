@@ -501,3 +501,18 @@ func (p *Placer) RestorePlaced(k core.PoolKey, host core.HostID, steps []core.St
 		}
 	}
 }
+
+// Withdraw removes a still-queued step (never started) from the pool's
+// pending queue, returning whether it was found. Shadow mode needs this:
+// a real pod can finish before the shadow placer assigned its step, and a
+// step the world already completed must stop counting as pending demand.
+func (p *Placer) Withdraw(k core.PoolKey, id core.StepID) bool {
+	pp := p.pool(k)
+	for i, pd := range pp.queue {
+		if pd.step.ID == id {
+			pp.queue = append(pp.queue[:i], pp.queue[i+1:]...)
+			return true
+		}
+	}
+	return false
+}

@@ -102,6 +102,42 @@ type Tenancy struct {
 	RefillPerMinute float64 `json:"refill_per_minute"`
 }
 
+// ShadowNodeGroup maps an incumbent fleet's nodes into a Buildflow pool
+// for shadow mode (N5): nodes matching Selector are adopted as hosts of
+// the (Tier, Arch, Lane) pool. ASG is informational — it names the
+// incumbent's scaling group in intents and reports.
+type ShadowNodeGroup struct {
+	Selector string    `json:"selector"`
+	Tier     core.Tier `json:"tier"`
+	Arch     core.Arch `json:"arch"`
+	Lane     core.Lane `json:"lane"`
+	ASG      string    `json:"asg,omitempty"`
+}
+
+// ShadowSpec configures shadow mode: observe the live cluster and demand,
+// decide everything, actuate nothing (N5: simulator → shadow → canary →
+// fleet).
+type ShadowSpec struct {
+	// Namespaces to watch for workload pods (the demand signal).
+	Namespaces []string `json:"namespaces"`
+	// StepNameLabel is the pod label carrying the human step name; it
+	// feeds contract inference (§4.4). Empty falls back to the pod name.
+	StepNameLabel string `json:"step_name_label,omitempty"`
+	// TenantLabel is the pod label carrying the tenant identity (N7).
+	TenantLabel string `json:"tenant_label,omitempty"`
+	// ContractLabel, when set on a pod (PROTECTED|RESTARTABLE|
+	// CHECKPOINTABLE), overrides inference.
+	ContractLabel string `json:"contract_label,omitempty"`
+	// TierMemoryBase is the 1x tier's memory request ("4Gi" default);
+	// pods bucket into 1x/2x/4x/8x by multiples of it.
+	TierMemoryBase string `json:"tier_memory_base,omitempty"`
+	// IncumbentTaintKey is the incumbent autoscaler's drain taint, observed
+	// and recorded for comparison (default "atlassian.com/escalator").
+	IncumbentTaintKey string `json:"incumbent_taint_key,omitempty"`
+	// NodeGroups map incumbent node sets into Buildflow pools.
+	NodeGroups []ShadowNodeGroup `json:"node_groups"`
+}
+
 // Config is the complete operator-facing configuration.
 type Config struct {
 	Version int                           `json:"version"`
@@ -109,6 +145,10 @@ type Config struct {
 	Classes map[core.QoSClass]ClassPolicy `json:"classes"`
 	Pools   []PoolSpec                    `json:"pools"`
 	Tenancy Tenancy                       `json:"tenancy"`
+	// Shadow, when present, configures shadow mode (N5). It changes
+	// nothing about how decisions are made — only that they are recorded
+	// instead of actuated.
+	Shadow *ShadowSpec `json:"shadow,omitempty"`
 }
 
 // Load reads, parses, and validates a config file. Unknown fields are
@@ -213,6 +253,23 @@ func (c *Config) Validate() error {
 	}
 	if c.Tenancy.BurstCredits < 0 || c.Tenancy.RefillPerMinute < 0 {
 		bad("tenancy: burst_credits and refill_per_minute must be ≥ 0")
+	}
+	if sh := c.Shadow; sh != nil {
+		if len(sh.Namespaces) == 0 {
+			bad("shadow.namespaces: at least one namespace to watch is required")
+		}
+		if len(sh.NodeGroups) == 0 {
+			bad("shadow.node_groups: at least one node group mapping is required (e.g. selector customer=kata)")
+		}
+		for i, g := range sh.NodeGroups {
+			if g.Selector == "" {
+				bad("shadow.node_groups[%d].selector: empty (e.g. \"customer=kata\")", i)
+			}
+			id := fmt.Sprintf("%s/%s/%s", g.Tier, g.Arch, g.Lane)
+			if !seenPool[id] {
+				bad("shadow.node_groups[%d]: pool %s is not declared under pools — shadow sizes real pools, add it", i, id)
+			}
+		}
 	}
 
 	if len(problems) > 0 {

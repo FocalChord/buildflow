@@ -134,3 +134,54 @@ Rehearse against the Wind Tunnel, not production (§4.8):
 Every scenario is data (`scenarios/*.yaml`); copy one, script your own
 weather (ICE windows, throttles, reclaim storms, phantom rates), and run
 it with your production config pasted in.
+
+## Shadow mode: evaluating Buildflow against an incumbent
+
+Before Buildflow touches your fleet, run it in shadow (N5): it watches the
+same cluster your incumbent autoscaler (e.g. Escalator) manages, ingests
+the same demand, makes every decision — and records what it *would* have
+done instead of doing it. Zero API mutations, ever: the Kubernetes client
+is only used for list/watch, and every provider call is a recorded intent.
+
+```yaml
+# shadow section added to a normal config; pools describe what Buildflow
+# WOULD run, node_groups map the incumbent's fleet into those pools.
+shadow:
+  namespaces: ["00000000-0000-1000-8000-000000000000"]  # where step pods live
+  step_name_label: "pipeline.atlassian.com/stepName"     # feeds contract inference
+  incumbent_taint_key: "atlassian.com/escalator"         # observed for comparison
+  tier_memory_base: "4Gi"                                # 1x = ≤4Gi, 2x ≤8Gi, ...
+  node_groups:
+    - selector: "customer=kata"
+      tier: 4
+      arch: amd64
+      lane: ondemand
+      asg: "f7qt-kata-cicd-awsmp"   # informational, shows up in reports
+```
+
+```sh
+buildflow shadow run --config buildflow.yaml \
+  --kubeconfig $KUBECONFIG \
+  --recorder shadow-flight.jsonl --duration 24h
+buildflow shadow analyze --recorder shadow-flight.jsonl --json shadow.json
+```
+
+The analysis compares, from one ledger:
+
+- **Drain churn** per node — Buildflow's would-be taints/untaints against
+  the incumbent's actual ones (the classic failure this catches: a node
+  tainted and untainted 14 times in a shift; Buildflow's hysteresis holds
+  position through lulls shorter than the shrink hold, N3).
+- **Capacity posture** — Buildflow's newsvendor target vs the real fleet
+  size at every decision tick (sustained negative delta = the incumbent
+  over-provisions; sustained positive = it under-provisions against the SLO).
+- **Time-to-start** — real pod creation→start under the incumbent vs
+  Buildflow's shadow placement latency. Shadow placements actuate
+  instantly on capacity it considers warm, so compare shapes and tails,
+  not absolutes.
+
+Honest limits: shadow orders never fill, so acquisition-funnel behavior
+(boot latencies, ICE fallbacks) is not exercised — that is what the Wind
+Tunnel and the canary rung are for; and `slots_per_host` should reflect
+how many steps the incumbent actually packs per node, or placement-side
+comparisons skew.
