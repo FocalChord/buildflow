@@ -76,6 +76,8 @@ type Cell struct {
 	podDone   map[string]bool
 	// suppressed counts would-be kube mutations, mirroring Cloud.
 	suppressed int
+	// taints counts would-be taint/untaint drain markers (Escalator-comparable churn).
+	taints int
 }
 
 // NewCell wires the shadow cell. slots maps each pool to its configured
@@ -489,6 +491,7 @@ func (c *Cell) StartStep(_ context.Context, pool core.PoolKey, host core.HostID,
 func (c *Cell) Taint(_ context.Context, pool core.PoolKey, host core.HostID, on bool) error {
 	c.mu.Lock()
 	c.suppressed++
+	c.taints++
 	c.mu.Unlock()
 	action := "taint"
 	if !on {
@@ -560,6 +563,14 @@ func (c *Cell) SuppressedMutations() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.suppressed
+}
+
+// TaintsShadowed reports would-be taint/untaint markers (drain churn), the
+// direct comparable to the incumbent autoscaler's taint/untaint activity.
+func (c *Cell) TaintsShadowed() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.taints
 }
 
 // Namespaces echoes the watched namespaces (logging/report).

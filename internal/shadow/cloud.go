@@ -21,6 +21,8 @@ type Cloud struct {
 	// no-actions guarantee is asserted on this staying equal to the
 	// intent count (i.e. nothing slipped past the decorator).
 	mutations int
+	// terminates counts would-be host kills (terminate + stop).
+	terminates int
 }
 
 // NewCloud returns the shadow capacity port.
@@ -54,6 +56,7 @@ func (c *Cloud) Terminate(_ context.Context, pool core.PoolKey, host core.HostID
 		return err
 	}
 	c.mutations++
+	c.terminates++
 	c.intents.Record(Intent{Action: "terminate-host", Pool: pool.String(), Host: string(host)})
 	return nil
 }
@@ -64,6 +67,7 @@ func (c *Cloud) Stop(_ context.Context, pool core.PoolKey, host core.HostID, r *
 		return err
 	}
 	c.mutations++
+	c.terminates++
 	c.intents.Record(Intent{Action: "stop-host", Pool: pool.String(), Host: string(host)})
 	return nil
 }
@@ -81,3 +85,6 @@ func (c *Cloud) Events(context.Context) ([]controller.CloudEvent, error) { retur
 
 // SuppressedMutations reports how many provider mutations were shadowed.
 func (c *Cloud) SuppressedMutations() int { return c.mutations }
+
+// TerminatesShadowed reports would-be host kills (terminate + stop).
+func (c *Cloud) TerminatesShadowed() int { return c.terminates }

@@ -137,6 +137,7 @@ func newShadowRunCmd() *cobra.Command {
 				defer t.Stop()
 				deadline = t.C
 			}
+			var prevTaints, prevTerms int
 			ticker := time.NewTicker(tick)
 			defer ticker.Stop()
 			for {
@@ -150,12 +151,69 @@ func newShadowRunCmd() *cobra.Command {
 					err := brain.Tick(ctx)
 					metrics.Refresh(brain)
 					lastTick = time.Now()
+					taintsNow := cell.TaintsShadowed()
+					termsNow := cloud.TerminatesShadowed()
+					// Gather this tick's would-be decisions plus comparability metadata under
+					// the lock. Shadow acts on nothing (N5); these numbers mirror what an
+					// incumbent autoscaler exposes — fleet size, utilisation, backlog, and
+					// churn — so buildflow and the incumbent compare tick-for-tick.
+					type tickPool struct {
+						pool                                       string
+						slots, pending, running, target, provision int
+						util                                       float64
+					}
+					var summary []tickPool
+					var openSteps, p95samples int
+					var p95s, hostHours float64
+					if err == nil {
+						openSteps = brain.OpenSteps()
+						rep := brain.Report()
+						if d, ok := rep.P95TimeToStart[core.ClassInteractive]; ok {
+							p95s = d.Seconds()
+						}
+						p95samples = rep.Samples[core.ClassInteractive]
+						hostHours = rep.TotalHostHours
+						for _, k := range brain.PoolKeys() {
+							sl := slots[k]
+							run := brain.Book().Running(k)
+							util := 0.0
+							if run*sl > 0 {
+								util = float64(openSteps) / float64(run*sl) * 100
+							}
+							summary = append(summary, tickPool{
+								pool: k.String(), slots: sl,
+								pending: brain.Placer().Pending(k), running: run,
+								target: brain.Book().Target(k), provision: brain.Book().Outstanding(k),
+								util: util,
+							})
+						}
+					}
 					mu.Unlock()
 					metrics.ObserveTick(time.Since(start))
 					if err != nil {
 						log.Error("tick failed", "err", err)
 						_ = rec.Flush()
 						return fmt.Errorf("shadow: %w", err)
+					}
+					wouldTaint := taintsNow - prevTaints
+					wouldTerm := termsNow - prevTerms
+					prevTaints, prevTerms = taintsNow, termsNow
+					for _, tp := range summary {
+						log.Info("shadow tick",
+							"pool", tp.pool,
+							"slots_per_host", tp.slots,
+							"open_steps", openSteps,
+							"pending_steps", tp.pending,
+							"hosts_running", tp.running,
+							"hosts_target", tp.target,
+							"slot_utilization_pct", int(tp.util+0.5),
+							"would_provision", tp.provision,
+							"would_taint", wouldTaint,
+							"would_terminate", wouldTerm,
+							"p95_time_to_start_s", int(p95s+0.5),
+							"p95_samples", p95samples,
+							"host_hours", hostHours,
+						)
 					}
 					if err := rec.Flush(); err != nil {
 						return fmt.Errorf("shadow: recorder: %w", err)
